@@ -1,7 +1,7 @@
 class Schedule {
   final String type;
   final String term;
-  final int crn;
+  final String crn;
   final String start_date;
   final String end_date;
   final String begin_time;
