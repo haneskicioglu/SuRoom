@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'room_data_mock.dart';
+import '../room_data_mock.dart';
 import 'app_colors.dart';
 
 
