@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'app_colors.dart';
+import '../app_colors.dart';
 
 class VerticalImagePager extends StatelessWidget {
   final List<String> imagePaths;
