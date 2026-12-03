@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:hello_flutter/room_schedule.dart';
+import 'package:hello_flutter/screens/room_schedule.dart';
 
 import 'app_colors.dart';
-import 'home_screen.dart';
-import '../notifications_screen.dart';
-import 'campus_activities_screen.dart';
-import '../room_details.dart';
-import '../search_room_page.dart';
-import '../my_account_page.dart';
-import 'building_page.dart';
-import '../map_page.dart';
-import '../login.dart';
-import '../nearest_room.dart';
+import 'screens/home_screen.dart';
+import 'screens/notifications_screen.dart';
+import 'screens/campus_activities_screen.dart';
+import 'screens/room_details.dart';
+import 'screens/search_room_page.dart';
+import 'screens/my_account_page.dart';
+import 'screens/building_page.dart';
+import 'screens/map_page.dart';
+import 'screens/login.dart';
+import 'screens/nearest_room.dart';
 
 void main() {
   runApp(const SuRoomApp());

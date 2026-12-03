@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'app_colors.dart';
+import '../app_colors.dart';
 
 class BottomNav extends StatelessWidget {
   final int current;

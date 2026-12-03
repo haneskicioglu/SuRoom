@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'app_colors.dart';
-import '../bottom_navigation.dart';
-import '../search_room_page.dart';
-import '../my_account_page.dart';
-import '../map_page.dart';
+import '../app_colors.dart';
+import 'bottom_navigation.dart';
+import 'search_room_page.dart';
+import 'my_account_page.dart';
+import 'map_page.dart';
 
 class HomeScreen extends StatefulWidget {
   final int initialTab;

@@ -1,7 +1,7 @@
 
 import 'package:flutter/material.dart';
-import 'screens/app_colors.dart';
-import 'room_data_mock.dart';
+import '../app_colors.dart';
+import '../room_data_mock.dart';
 import 'package:flutter/services.dart';
 
 class SearchPage extends StatelessWidget {
