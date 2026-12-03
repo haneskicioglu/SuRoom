@@ -3,15 +3,15 @@ import 'package:hello_flutter/room_schedule.dart';
 
 import 'app_colors.dart';
 import 'home_screen.dart';
-import 'notifications_screen.dart';
+import '../notifications_screen.dart';
 import 'campus_activities_screen.dart';
-import 'room_details.dart';
-import 'search_room_page.dart';
-import 'my_account_page.dart';
+import '../room_details.dart';
+import '../search_room_page.dart';
+import '../my_account_page.dart';
 import 'building_page.dart';
-import 'map_page.dart';
-import 'login.dart';
-import 'nearest_room.dart';
+import '../map_page.dart';
+import '../login.dart';
+import '../nearest_room.dart';
 
 void main() {
   runApp(const SuRoomApp());
