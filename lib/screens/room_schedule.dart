@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../app_colors.dart' ;
-import '../room_data_mock.dart' ;
-import 'room_details.dart' ;
+import '../app_colors.dart';
+import '../models/room.dart';
+import '../models/room_availability.dart';
+import '../models/schedule.dart';
+import '../services/schedule_service.dart';
 
 class RoomScheduleScreen extends StatefulWidget {
   const RoomScheduleScreen({super.key});
@@ -13,52 +15,28 @@ class RoomScheduleScreen extends StatefulWidget {
 }
 
 class _RoomScheduleScreenState extends State<RoomScheduleScreen> {
-  DateTime _selectedDate = DateTime(2026, 11, 2);
+  DateTime _selectedDate = DateTime.now();
 
-  static const _items = [
-    (
-      '09:00',
-      '11:00',
-      'SPS 101 · Lecture',
-      'Official · Scheduled class',
-      'CLASS',
-    ),
-    (
-      '11:00',
-      '12:00',
-      'Available',
-      '1 hour · Open for reservation',
-      'AVAILABLE',
-    ),
-    (
-      '12:00',
-      '14:00',
-      'Club workshop',
-      'Official · Club activity',
-      'EVENT',
-    ),
-    (
-      '14:00',
-      '15:00',
-      'Busy',
-      'Student app · Group study · 4 students',
-      'BUSY',
-    ),
-    (
-      '15:00',
-      '16:00',
-      'Available',
-      '1 hour · Open for reservation',
-      'AVAILABLE',
-    ),
-    (
-      '16:00',
-      '17:00',
-      'HIST 191 · Lecture',
-      'Official · Scheduled class',
-      'CLASS',
-    ),
-  ];
+  static const _dayStart = 8 * 60; // 08:00
+  static const _dayEnd = 22 * 60; // 22:00
+
+  Future<List<Schedule>>? _future;
+  Room? _room;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+    final args = ModalRoute.of(context)?.settings.arguments;
+    final room = (args is Map && args['room'] is Room) ? args['room'] as Room : null;
+    if (room != null && _future == null) {
+      _room = room;
+      _future = ScheduleService.fetchSchedules(
+        buildingCode: room.building_code,
+        roomCode: room.room_code,
+      );
+    }
+  }
 
   String get _formattedDate {
     const days = [
@@ -86,15 +64,91 @@ class _RoomScheduleScreenState extends State<RoomScheduleScreen> {
     });
   }
 
+  static String _fmt(int m) =>
+      '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
+
+  static String _duration(int minutes) {
+    final h = minutes ~/ 60;
+    final m = minutes % 60;
+    if (h == 0) return '$m min';
+    final hours = h == 1 ? '1 hour' : '$h hours';
+    return m == 0 ? hours : '$hours $m min';
+  }
+
+
+  List<(String, String, String, String, String)> _rows(List<Schedule> all) {
+    final bookings = <(int, int, Schedule)>[];
+    for (final s in RoomAvailability.onDate(all, _selectedDate)) {
+      final b = RoomAvailability.minutes(s.begin_time);
+      final e = RoomAvailability.minutes(s.end_time);
+      if (b != null && e != null) bookings.add((b, e, s));
+    }
+    bookings.sort((a, b) => a.$1.compareTo(b.$1));
+
+    final rows = <(String, String, String, String, String)>[];
+    var cursor = _dayStart;
+
+    void addFree(int from, int to) {
+      if (to - from <= 10) return;
+      rows.add((
+      _fmt(from),
+      _fmt(to),
+      'Available',
+      '${_duration(to - from)} · Open for reservation',
+      'AVAILABLE',
+      ));
+    }
+
+    for (final (b, e, s) in bookings) {
+      if (b > cursor) addFree(cursor, b);
+      if (s.type == 'course') {
+        final details = [
+          s.course_title,
+          s.instructors.join(', '),
+        ].where((t) => t.isNotEmpty).join(' · ');
+        rows.add((
+        _fmt(b),
+        _fmt(e),
+        '${s.course_code} · Lecture',
+        details.isEmpty ? 'Official · Scheduled class' : details,
+        'CLASS',
+        ));
+      } else {
+        final details = [
+          'Official · Event',
+          s.contact_name,
+        ].where((t) => t.isNotEmpty).join(' · ');
+        rows.add((
+        _fmt(b),
+        _fmt(e),
+        s.event_name.isNotEmpty ? s.event_name : 'Reserved',
+        details,
+        'EVENT',
+        ));
+      }
+      if (e > cursor) cursor = e;
+    }
+    if (cursor < _dayEnd) addFree(cursor, _dayEnd);
+    return rows;
+  }
+
+  Widget _message(String text) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 32),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          fontSize: 16,
+          color: AppColors.dark,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final arguments = ModalRoute.of(context)?.settings.arguments;
-    final roomId = arguments is Map ? arguments['id'] : null;
-
-    final room = MockRooms.rooms.firstWhere(
-      (room) => room['id'] == roomId,
-      orElse: () => {},
-    );
+    final room = _room;
 
     final appBar = AppBar(
       toolbarHeight: 80,
@@ -123,14 +177,14 @@ class _RoomScheduleScreenState extends State<RoomScheduleScreen> {
       ),
     );
 
-    if (roomId == null || room.isEmpty) {
+    if (room == null) {
       return Scaffold(
         backgroundColor: AppColors.blue_background,
         appBar: appBar,
-        body: Center(
+        body: const Center(
           child: Text(
-            roomId == null ? 'Room ID not provided' : 'Room not found',
-            style: const TextStyle(
+            'Room not found',
+            style: TextStyle(
               fontSize: 18,
               color: AppColors.dark,
             ),
@@ -139,170 +193,168 @@ class _RoomScheduleScreenState extends State<RoomScheduleScreen> {
       );
     }
 
-    final hasSchedule = _selectedDate.year == 2026 &&
-        _selectedDate.month == 11 &&
-        _selectedDate.day == 2;
-
     return Scaffold(
       backgroundColor: AppColors.blue_background,
       appBar: appBar,
       body: SafeArea(
         top: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-          children: [
-            Material(
-              color: AppColors.teal,
-              borderRadius: BorderRadius.circular(8),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: () {
-                  Navigator.pushReplacementNamed(
-                    context,
-                    '/room-details',
-                    arguments: {'id': room['id']},
-                  );
-                },
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+        child: FutureBuilder<List<Schedule>>(
+          future: _future,
+          builder: (context, snap) {
+            final loading = snap.connectionState != ConnectionState.done;
+            final rows = snap.hasData ? _rows(snap.data!) : const <(String, String, String, String, String)>[];
+
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+              children: [
+                Material(
+                  color: AppColors.teal,
+                  borderRadius: BorderRadius.circular(8),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () {
+                      Navigator.pushReplacementNamed(
+                        context,
+                        '/room-details',
+                        arguments: {'room': room},
+                      );
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${room.building_code} ${room.room_code}',
+                            style: const TextStyle(
+                              fontSize: 26,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.cream,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Room information →',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: Color(0xFFDDF983),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.only(left: 12),
+                  decoration: BoxDecoration(
+                    color: AppColors.cream,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Row(
                     children: [
-                      Text(
-                        '${room['id']}',
-                        style: const TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.cream,
+                      Expanded(
+                        child: Text(
+                          _formattedDate,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.dark,
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Room information →',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: Color(0xFFDDF983),
+                      IconButton(
+                        tooltip: 'Previous day',
+                        onPressed: () => _changeDate(-1),
+                        icon: const Icon(
+                          Icons.chevron_left,
+                          color: AppColors.teal,
+                          size: 20,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Next day',
+                        onPressed: () => _changeDate(1),
+                        icon: const Icon(
+                          Icons.chevron_right,
+                          color: AppColors.teal,
+                          size: 20,
                         ),
                       ),
                     ],
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.only(left: 12),
-              decoration: BoxDecoration(
-                color: AppColors.cream,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      _formattedDate,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
+                const SizedBox(height: 24),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Daily schedule',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.dark,
                       ),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: 'Previous day',
-                    onPressed: () => _changeDate(-1),
-                    icon: const Icon(
-                      Icons.chevron_left,
-                      color: AppColors.teal,
-                      size: 20,
+                    Text(
+                      '${rows.length} time slots',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.teal,
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: 'Next day',
-                    onPressed: () => _changeDate(1),
-                    icon: const Icon(
-                      Icons.chevron_right,
-                      color: AppColors.teal,
-                      size: 20,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Daily schedule',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.dark,
-                  ),
+                  ],
                 ),
-                Text(
-                  '${hasSchedule ? _items.length : 0} time slots',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.teal,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            if (hasSchedule)
-              ..._items.map((item) {
-                final (start, end, title, description, type) = item;
+                const SizedBox(height: 16),
+                if (loading)
+                  _message('Loading schedule…')
+                else if (snap.hasError)
+                  _message('Schedule could not be loaded.')
+                else if (rows.isEmpty)
+                    _message('No schedule data for this date.')
+                  else
+                    ...rows.map((item) {
+                      final (start, end, title, description, type) = item;
 
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: _ScheduleRow(
-                    start: start,
-                    end: end,
-                    title: title,
-                    description: description,
-                    type: type,
-                  ),
-                );
-              })
-            else
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 32),
-                child: Text(
-                  'No schedule data for this date.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: AppColors.dark,
-                  ),
-                ),
-              ),
-            const SizedBox(height: 16),
-            const Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.people_outline,
-                  size: 18,
-                  color: AppColors.teal,
-                ),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Student reservations are visible to all students.',
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.4,
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: _ScheduleRow(
+                          start: start,
+                          end: end,
+                          title: title,
+                          description: description,
+                          type: type,
+                        ),
+                      );
+                    }),
+                const SizedBox(height: 16),
+                const Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.people_outline,
+                      size: 18,
                       color: AppColors.teal,
                     ),
-                  ),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Student reservations are visible to all students.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.4,
+                          color: AppColors.teal,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
-            ),
-          ],
+            );
+          },
         ),
       ),
     );

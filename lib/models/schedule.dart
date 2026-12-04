@@ -44,7 +44,9 @@ class Schedule {
       day: json['day'] ?? '',
       course_code: json['course_code'] ?? '',
       course_title: json['course_title'] ?? '',
-      instructors: List<String>.from(json['instructors'] ?? []),
+      instructors: (json['instructors'] as List? ?? [])
+          .map((i) => i is Map ? (i['name'] ?? '').toString() : i.toString())
+          .toList(),
       event_name: json['event_name'] ?? '',
       contact_name: json['contact_name'] ?? '',
     );

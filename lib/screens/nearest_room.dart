@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:hello_flutter/screens/room_details.dart';
 import '../app_colors.dart';
-import '../room_data_mock.dart';
+import '../models/room.dart';
+import '../models/room_availability.dart';
+import '../models/schedule.dart';
+import '../services/room_service.dart';
+import '../services/schedule_service.dart';
+import 'room_details.dart';
 
 class FindRoomPage extends StatefulWidget {
   final VoidCallback? onBack;
@@ -16,6 +22,7 @@ class _FindRoomPageState extends State<FindRoomPage> {
   static const _green = AppColors.green;
   static const _seatOptions = [1, 10, 20, 50];
   static const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  static const _excludedBuildings = {'KCC', 'OUT', 'SUNUM', 'ALT', 'COA', 'SC'};
   static const _months = [
     'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
     'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
@@ -34,37 +41,121 @@ class _FindRoomPageState extends State<FindRoomPage> {
   String appliedBuilding = 'Any building';
   int appliedSeats = 1;
   Set<String> appliedFacilities = {};
+  DateTime appliedDate = DateTime.now();
+  TimeOfDay appliedStart = const TimeOfDay(hour: 14, minute: 0);
+  TimeOfDay appliedEnd = const TimeOfDay(hour: 15, minute: 0);
+
+
+  final Map<String, List<Schedule>?> schedules = {};
+  final Set<String> loadingSchedules = {};
+
+
+  List<Room> allRooms = [];
+  bool loading = true;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    loadRooms();
+  }
+
+  Future<void> loadRooms() async {
+    setState(() {
+      loading = true;
+      error = null;
+    });
+    try {
+      final rooms = await RoomService.fetchRooms();
+      if (!mounted) return;
+      setState(() {
+        allRooms = rooms
+            .where((r) => !_excludedBuildings.contains(r.building_code))
+            .toList();
+        loading = false;
+      });
+      loadSchedules(filteredRooms);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        error = e.toString();
+        loading = false;
+      });
+    }
+  }
+
+
+  String roomName(Room r) => '${r.building_code} ${r.room_code}';
+
+
+  Future<void> loadSchedules(List<Room> rooms) async {
+    final todo = rooms
+        .where((r) =>
+    !schedules.containsKey(roomName(r)) &&
+        !loadingSchedules.contains(roomName(r)))
+        .toList();
+    if (todo.isEmpty) return;
+    setState(() => loadingSchedules.addAll(todo.map(roomName)));
+
+    // Aynı anda en fazla 4 istek; ekran her grup bitince bir kez güncellenir
+    const batchSize = 4;
+    for (var i = 0; i < todo.length; i += batchSize) {
+      final batch = todo.skip(i).take(batchSize).toList();
+      final results = await Future.wait(batch.map((r) async {
+        try {
+          return await ScheduleService.fetchSchedules(
+            buildingCode: r.building_code,
+            roomCode: r.room_code,
+          );
+        } catch (e) {
+          print('SCHEDULE HATA ${roomName(r)}: $e');
+          return null;
+        }
+      }));
+      if (!mounted) return;
+      setState(() {
+        for (var j = 0; j < batch.length; j++) {
+          schedules[roomName(batch[j])] = results[j];
+          loadingSchedules.remove(roomName(batch[j]));
+        }
+      });
+    }
+  }
+  int _min(TimeOfDay t) => t.hour * 60 + t.minute;
+
+
+  RoomAvailability? availabilityOf(Room r) {
+    final list = schedules[roomName(r)];
+    if (list == null) return null;
+    return RoomAvailability.compute(
+        list, appliedDate, _min(appliedStart), _min(appliedEnd));
+  }
 
   List<String> get buildingOptions {
-    final list = MockRooms.rooms
-        .map((r) => r['building'].toString())
-        .toSet()
-        .toList()
-      ..sort();
+    final list = allRooms.map((r) => r.building_code).toSet().toList()..sort();
     return ['Any building', ...list];
   }
 
   List<String> get facilityOptions {
     final set = <String>{};
-    for (final r in MockRooms.rooms) {
-      set.addAll((r['attributes'] as List? ?? []).map((f) => f.toString()));
+    for (final r in allRooms) {
+      set.addAll(r.attributes);
     }
     return set.toList()..sort();
   }
 
-  List<Map<String, dynamic>> get filteredRooms {
-    final result = MockRooms.rooms.where((room) {
-      final buildingMatch =
-          appliedBuilding == 'Any building' || room['building'] == appliedBuilding;
-      final seatsMatch = (room['capacity'] as int) >= appliedSeats;
-      final roomFacilities =
-      (room['attributes'] as List? ?? []).map((f) => f.toString()).toSet();
-      final facilityMatch = roomFacilities.containsAll(appliedFacilities);
+  List<Room> get filteredRooms {
+    final result = allRooms.where((room) {
+      final buildingMatch = appliedBuilding == 'Any building' ||
+          room.building_desc == appliedBuilding;
+      final seatsMatch = room.capacity >= appliedSeats;
+      final facilityMatch =
+      room.attributes.toSet().containsAll(appliedFacilities);
       return buildingMatch && seatsMatch && facilityMatch;
     }).toList();
 
     result.sort((a, b) {
-      final c = a['id'].toString().compareTo(b['id'].toString());
+      final c = roomName(a).compareTo(roomName(b));
       return ascending ? c : -c;
     });
     return result;
@@ -75,7 +166,11 @@ class _FindRoomPageState extends State<FindRoomPage> {
       appliedBuilding = building;
       appliedSeats = minSeats;
       appliedFacilities = {...facilities};
+      appliedDate = date;
+      appliedStart = start;
+      appliedEnd = end;
     });
+    loadSchedules(filteredRooms);
   }
 
   void reset() {
@@ -90,10 +185,14 @@ class _FindRoomPageState extends State<FindRoomPage> {
       appliedBuilding = 'Any building';
       appliedSeats = 1;
       appliedFacilities = {};
+      appliedDate = date;
+      appliedStart = start;
+      appliedEnd = end;
     });
+    loadSchedules(filteredRooms);
   }
 
-  // Colors for the date and time pickers
+
   Widget _pickerTheme(BuildContext context, Widget? child) {
     return Theme(
       data: Theme.of(context).copyWith(
@@ -161,8 +260,7 @@ class _FindRoomPageState extends State<FindRoomPage> {
                 runSpacing: 8,
                 children: facilityOptions
                     .map((f) => FilterChip(
-                  avatar: Icon(facilityIcon(f),
-                      size: 18, color: AppColors.teal),
+                  avatar: AttributeTags.attributeIcons[f],
                   label: Text(f,
                       style: const TextStyle(color: AppColors.dark)),
                   backgroundColor: AppColors.cream,
@@ -191,24 +289,22 @@ class _FindRoomPageState extends State<FindRoomPage> {
   }
 
   IconData facilityIcon(String f) {
-    switch (f) {
-      case 'POWER':
-        return Icons.power_outlined;
-      case 'ETHERNET':
-        return Icons.lan_outlined;
-      case 'SEATS':
-        return Icons.event_seat_outlined;
-      case 'BLACKBOARD':
-        return Icons.edit_outlined;
-      case 'CIRCULAR':
-        return Icons.table_restaurant_outlined;
-      case 'NO_WINDOWS':
-        return Icons.desktop_access_disabled_outlined;
-      case 'LOCKED':
-        return Icons.lock_outline;
-      default:
-        return Icons.check_circle_outline;
+    final t = f.toLowerCase();
+    if (t.contains('projector')) return Icons.slideshow_outlined;
+    if (t.contains('whiteboard')) return Icons.edit_outlined;
+    if (t.contains('mic')) return Icons.mic_none_outlined;
+    if (t.contains('sound')) return Icons.speaker_outlined;
+    if (t.contains('pc')) return Icons.computer_outlined;
+    if (t.contains('online') || t.contains('hybrid') || t.contains('hbyrid')) {
+      return Icons.videocam_outlined;
     }
+    if (t.contains('internet') || t.contains('dataport')) {
+      return Icons.lan_outlined;
+    }
+    if (t.contains('window')) return Icons.desktop_access_disabled_outlined;
+    if (t.contains('translation')) return Icons.translate;
+    if (t.contains('amphi')) return Icons.stairs_outlined;
+    return Icons.check_circle_outline;
   }
 
   String fmt(TimeOfDay t) =>
@@ -255,7 +351,10 @@ class _FindRoomPageState extends State<FindRoomPage> {
           Row(
             children: [
               Expanded(
-                child: Text('${rooms.length} rooms available',
+                child: Text(
+                    loading
+                        ? 'Loading rooms…'
+                        : '${rooms.where((r) => availabilityOf(r)?.isFree == true).length} of ${rooms.length} rooms free',
                     style: const TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w600,
@@ -269,15 +368,36 @@ class _FindRoomPageState extends State<FindRoomPage> {
             ],
           ),
           const SizedBox(height: 8),
-          if (rooms.isEmpty)
+          if (loading)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 32),
               child: Center(
-                child: Text('No rooms match these filters.',
-                    style: TextStyle(color: AppColors.grey)),
+                  child: CircularProgressIndicator(color: AppColors.teal)),
+            )
+          else if (error != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 32),
+              child: Column(
+                children: [
+                  Text('Rooms could not be loaded.\n$error',
+                      style: TextStyle(color: AppColors.dark)),
+                  TextButton(
+                    onPressed: loadRooms,
+                    child: const Text('Try again',
+                        style: TextStyle(color: AppColors.teal)),
+                  ),
+                ],
               ),
-            ),
-          ...rooms.map(_roomCard),
+            )
+          else if (rooms.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 32),
+                child: Center(
+                  child: Text('No rooms match these filters.',
+                      style: TextStyle(color: AppColors.grey)),
+                ),
+              ),
+          if (!loading && error == null) ...rooms.map(_roomCard),
           const SizedBox(height: 12),
           const Text('Availability follows published room schedules.',
               style: TextStyle(fontSize: 13, color: AppColors.dark)),
@@ -287,9 +407,10 @@ class _FindRoomPageState extends State<FindRoomPage> {
   }
 
   Widget _filterCard() {
-    return Container(
-      decoration: BoxDecoration(
-          color: _card, borderRadius: BorderRadius.circular(8)),
+    return Material(
+      color: _card,
+      borderRadius: BorderRadius.circular(8),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
           ListTile(
@@ -418,10 +539,33 @@ class _FindRoomPageState extends State<FindRoomPage> {
     );
   }
 
-  Widget _roomCard(Map<String, dynamic> room) {
-    final facs =
-    (room['attributes'] as List? ?? []).map((f) => f.toString()).toList();
-    final freeUntil = room['freeUntil'];
+  Widget _roomCard(Room room) {
+    final facs = room.attributes;
+    final av = availabilityOf(room);
+    final checking = loadingSchedules.contains(roomName(room));
+
+    String status;
+    String? detail;
+    Color bar;
+    if (checking) {
+      status = 'Checking availability…';
+      bar = AppColors.grey;
+    } else if (av == null) {
+      status = 'Availability unknown';
+      bar = AppColors.grey;
+    } else if (av.isFree) {
+      status = av.until != null
+          ? 'Free until ${av.until}'
+          : 'Free for the rest of the day';
+      bar = _green;
+    } else {
+      final s = av.current!;
+      status = 'Reserved until ${av.until}';
+      detail = s.event_name.isNotEmpty
+          ? s.event_name
+          : '${s.course_code} ${s.course_title}'.trim();
+      bar = AppColors.dark;
+    }
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
@@ -429,10 +573,16 @@ class _FindRoomPageState extends State<FindRoomPage> {
         borderRadius: BorderRadius.circular(8),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () {},
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const RoomDetails(),
+              settings: RouteSettings(arguments: {'room': room}),
+            ),
+          ),
           child: Container(
-            decoration: const BoxDecoration(
-              border: Border(left: BorderSide(color: _green, width: 4)),
+            decoration: BoxDecoration(
+              border: Border(left: BorderSide(color: bar, width: 4)),
             ),
             padding: const EdgeInsets.fromLTRB(20, 18, 12, 18),
             child: Row(
@@ -441,30 +591,33 @@ class _FindRoomPageState extends State<FindRoomPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(room['id'].toString(),
+                      Text(roomName(room),
                           style: const TextStyle(
                               fontSize: 22,
                               fontWeight: FontWeight.w600,
                               color: AppColors.dark)),
                       const SizedBox(height: 6),
-                      Text(
-                          freeUntil != null
-                              ? 'Free until $freeUntil'
-                              : '${room['building']} · ${room['capacity']} seats',
+                      Text(status,
                           style: const TextStyle(
                               fontSize: 15, color: AppColors.teal)),
+                      if (detail != null && detail.isNotEmpty)
+                        Text(detail,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 13, color: AppColors.dark)),
+                      Text('${room.building_desc} · ${room.capacity} seats',
+                          style: const TextStyle(
+                              fontSize: 13, color: AppColors.grey)),
                     ],
                   ),
                 ),
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: facs
+                      .where(AttributeTags.attributeIcons.containsKey)
                       .take(4)
-                      .map((f) => Padding(
-                    padding: const EdgeInsets.only(left: 4),
-                    child: Icon(facilityIcon(f),
-                        size: 22, color: AppColors.teal),
-                  ))
+                      .map((f) => AttributeTags.attributeIcons[f]!)
                       .toList(),
                 ),
                 const SizedBox(width: 8),
