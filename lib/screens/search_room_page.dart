@@ -145,9 +145,8 @@ class _SearchPageContentState extends State<_SearchPageContent> {
 
   List<Room> get filteredRooms {
     final result = allRooms.where((room) {
-      final idMatch = roomName(room)
-          .toLowerCase()
-          .contains(searchQuery.toLowerCase());
+      String plain(String s) => s.toLowerCase().replaceAll(' ', '');
+      final idMatch = plain(roomName(room)).contains(plain(searchQuery));
 
       final buildingMatch =
           building == 'Any building' || room.building_code == building;
@@ -456,6 +455,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
 
               TextField(
                 controller: searchController,
+                onChanged: (text) => setState(() => searchQuery = text.trim()),
                 onSubmitted: (_) => search(),
                 decoration: InputDecoration(
                   hintText: 'e.g. FASS G015',
