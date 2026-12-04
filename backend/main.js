@@ -66,6 +66,7 @@ const server = http.createServer(async function (req, res) {
     else {
         returnResponse(404, {}, { e: "Endpoint not found" });
     }
+    
 })
 function delay(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
