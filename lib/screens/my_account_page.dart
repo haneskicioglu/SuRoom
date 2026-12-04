@@ -153,6 +153,15 @@ class _AccountpageContent extends StatelessWidget {
                 },
               ),
 
+              settingsCard(
+                title: 'Debug Location',
+                description:
+                'Debug location settings for development purposes.',
+                onTap: () {
+                  Navigator.pushNamed(context, '/sensor_debug');
+                },
+              ),
+
             ],
           ),
         ),
