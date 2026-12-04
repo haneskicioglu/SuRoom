@@ -68,8 +68,7 @@ const server = http.createServer(async function (req, res) {
         res.writeHead(statusCode, headers);
         res.end(JSON.stringify(data));
     }
-    console.log(`SUROOM-BACKEND > ${req.method} ${req.url} - ${body.exists ? (body.json ? "JSON" : "Text") : "No Body"}`);
-    if (directory[0] === "githubcommitted") {
+    if (directory[0] === "githubcommited") {
         if (!config.github || !config.github.webhookSecret) returnResponse(500, {}, { e: "GitHub webhook secret not configured. Please set the webhookSecret in config.json." });
         if (req.method === "POST") {
             if (!req.headers["x-hub-signature-256"]) returnResponse(401, {}, { e: "Missing X-Hub-Signature-256 header. Please ensure your GitHub webhook is configured correctly." });
