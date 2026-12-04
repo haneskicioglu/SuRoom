@@ -2,71 +2,140 @@ const path = require('path');
 const http = require('http');
 const fs = require('fs');
 const fetch = require('node-fetch');
+const { exec, spawn } = require('child_process');
+if (!fs.existsSync("./config.json")) {
+    if (!fs.existsSync("../../config.json")) {
+        console.log("SUROOM-BACKEND > Config file not found. Please create a config.json file in the root directory.");
+        process.exit(1);
+    }
+    fs.copyFileSync("../../config.json", "./config.json");
+}
 const config = JSON.parse(fs.readFileSync("./config.json", "utf-8"));
 const crypto = require('crypto');
 const uploadEndpoints = [];
+let currentVersion = null;
+
+function execute(command, options = {}) {
+    return new Promise((resolve, reject) => {
+        exec(command, options, (error, stdout, stderr) => {
+            if (error) return reject(error);
+            resolve({ stdout, stderr });
+        });
+    });
+}
+(async () => {
+    currentVersion = (await execute("git rev-parse origin/main", { cwd: path.resolve(__dirname, "../") })).stdout.trim();
+})();
+
+async function fetchSUIS(endpoint) {
+    const response = await fetch(`https://suis.sabanciuniv.edu/${endpoint}`, {
+        method: "GET",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Basic ${Buffer.from(`${config.suis.user}:${config.suis.pass}`).toString("base64")}`
+        }
+    });
+    return response.json();
+}
 
 const server = http.createServer(async function (req, res) {
-    const directory = req.url.substring(1).split("/");
-    let query = directory.pop().split("?");
-    directory.push(query.shift());
-    if (query.length) query = query[0];
-    if (query.includes("&")) {
-        query = query.split("&").reduce((acc, curr) => {
-            const [key, value] = curr.split("=");
-            acc[key] = value;
-            return acc;
-        }, {});
-    }
-    else {
-        query = query.length > 0 ? { [query.split("=")[0]]: query.split("=")[1] } : {};
-    }
-    const isUpload = uploadEndpoints[directory.join("/")] && uploadEndpoints[directory.join("/")].includes(req.method);
-    if (!isUpload) {
-        const sizeHeader = req.headers["content-length"];
-        if (sizeHeader && sizeHeader > 1 * 1024 * 1024) {
-            res.writeHead(413, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ e: "Request body is too large. Please shorten the JSON or text payload for this request." }));
-            return;
+    try {
+        const directory = req.url.substring(1).split("/");
+        let query = directory.pop().split("?");
+        directory.push(query.shift());
+        if (query.length) query = query[0];
+        if (query.includes("&")) {
+            query = query.split("&").reduce((acc, curr) => {
+                const [key, value] = curr.split("=");
+                acc[key] = value;
+                return acc;
+            }, {});
+        }
+        else {
+            query = query.length > 0 ? { [query.split("=")[0]]: query.split("=")[1] } : {};
+        }
+        if (directory[directory.length - 1].endsWith("?")) directory[directory.length - 1] = directory[directory.length - 1].substring(0, directory[directory.length - 1].length - 1);
+        const isUpload = uploadEndpoints[directory.join("/")] && uploadEndpoints[directory.join("/")].includes(req.method);
+        if (!isUpload) {
+            const sizeHeader = req.headers["content-length"];
+            if (sizeHeader && sizeHeader > 1 * 1024 * 1024) {
+                res.writeHead(413, { "Content-Type": "application/json" });
+                res.end(JSON.stringify({ e: "Request body is too large. Please shorten the JSON or text payload for this request." }));
+                return;
+            }
+        }
+        const body = isUpload ? { exists: true, json: false, data: null, err: null, upload: true, raw: req } : await new Promise((resolve, reject) => {
+            let t = 0;
+            let b = "";
+            req.on("data", function (c) {
+                b += c;
+            });
+            req.on("end", function () {
+                let r = null;
+                if (b == "") {
+                    t = 0;
+                    b = null;
+                }
+                else {
+                    r = b;
+                    try {
+                        b = JSON.parse(b);
+                        t = 2;
+                    } catch (error) {
+                        t = 1;
+                    }
+                }
+                resolve({ exists: t !== 0, json: t === 2, data: b, err: null, raw: r });
+            });
+            req.on("error", function (err) {
+                reject(err);
+            });
+        }).catch(err => ({ exists: false, json: false, data: null, err: err }));
+        function returnResponse(statusCode = 200, headers = {}, data) {
+            headers["Content-Type"] = "application/json";
+            res.writeHead(statusCode, headers);
+            res.end(JSON.stringify(data));
+        }
+        if (directory[0] === "githubcommited") {
+            if (!config.github || !config.github.webhookSecret) returnResponse(500, {}, { e: "GitHub webhook secret not configured. Please set the webhookSecret in config.json." });
+            if (req.method === "POST") {
+                if (!req.headers["x-hub-signature-256"]) returnResponse(401, {}, { e: "Missing X-Hub-Signature-256 header. Please ensure your GitHub webhook is configured correctly." });
+                const expectedSignature = "sha256=" + crypto.createHmac("sha256", config.github.webhookSecret).update(body.raw).digest("hex");
+                const sigBuffer = Buffer.from(req.headers["x-hub-signature-256"], "utf8");
+                const expectedBuffer = Buffer.from(expectedSignature, "utf8");
+                if (sigBuffer.length === expectedBuffer.length && crypto.timingSafeEqual(sigBuffer, expectedBuffer)) {
+                    returnResponse(200, {}, { e: "Webhook received." });
+                    checkForUpdates();
+                }
+                else returnResponse(401, {}, { e: "Invalid signature. Please check your GitHub webhook secret." });
+            }
+            else returnResponse(405, {}, { e: "Method not allowed. Please use POST." });
+        }
+        else if (directory[0] === "version") {
+            returnResponse(200, {}, { version: currentVersion });
+        }
+        else if (directory[0] === "search") {
+            // Parameters: query, building, room type, capacity, facilities, availability.
+        }
+        else if (directory[0] === "getallrooms") {
+            const rooms = await fetchSUIS("prod/sis_api.room_service.api_get_rooms");
+            returnResponse(200, {}, rooms);
+        }
+        else if (directory[0] === "room") {
+            // Parameters: room ID.
+        }
+        else if (directory[0] === "login") {
+            returnResponse(200, {}, { e: "Login endpoint" });
+        }
+        else {
+            returnResponse(404, {}, { e: "Endpoint not found" });
         }
     }
-    const body = isUpload ? { exists: true, json: false, data: null, err: null, upload: true, raw: req } : await new Promise((resolve, reject) => {
-        let t = 0;
-        let b = "";
-        req.on("data", function (c) {
-            b += c;
-        });
-        req.on("end", function () {
-            if (b == "") {
-                t = 0;
-                b = null;
-            }
-            else {
-                try {
-                    b = JSON.parse(b);
-                    t = 2;
-                } catch (error) {
-                    t = 1;
-                }
-            }
-            resolve({ exists: t !== 0, json: t === 2, data: b, err: null });
-        });
-        req.on("error", function (err) {
-            reject(err);
-        });
-    }).catch(err => ({ exists: false, json: false, data: null, err: err }));
-    function returnResponse(statusCode = 200, headers = {}, data) {
-        headers["Content-Type"] = "application/json";
-        res.writeHead(statusCode, headers);
-        res.end(JSON.stringify(data));
+    catch (error) {
+        console.error("SUROOM-BACKEND > Error handling request:", error);
+        res.writeHead(500, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ e: "Internal server error", details: error.message }));
     }
-    if (directory[0] === "login") {
-        returnResponse(200, {}, { e: "Login endpoint" });
-    }
-    else {
-        returnResponse(404, {}, { e: "Endpoint not found" });
-    }
-    
 })
 function delay(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
@@ -79,3 +148,31 @@ server.listen(config.port, function (error) {
         console.log("SUROOM-BACKEND > Listening on " + config.port);
     }
 })
+async function checkForUpdates() {
+    await execute("git switch main", { cwd: path.resolve(__dirname, "../") });
+    await execute("git fetch origin", { cwd: path.resolve(__dirname, "../") });
+    const newCommitHash = (await execute("git rev-parse origin/main", { cwd: path.resolve(__dirname, "../") })).stdout.trim();
+    if (newCommitHash === currentVersion) {
+        console.log("SUROOM-BACKEND > No new commits detected.");
+        return;
+    }
+    const { stdout } = await execute("git diff --name-only HEAD..origin/main -- backend/", { cwd: path.resolve(__dirname, "../") });
+    const backendChanges = stdout.trim().split("\n").map(s => s.substring(9)).map(s => s.trim()).filter(s => s.length > 0);
+    if (backendChanges.length > 0) {
+        console.log("SUROOM-BACKEND > Backend changes detected. Restarting server...");
+        await execute("git reset --hard origin/main", { cwd: path.resolve(__dirname, "../") });
+        restartServer();
+    }
+    else {
+        console.log("SUROOM-BACKEND > No backend changes detected.");
+        currentVersion = newCommitHash;
+    }
+}
+function restartServer() {
+    console.log("SUROOM-BACKEND > Restarting server...");
+    server.close(() => {
+        console.log("SUROOM-BACKEND > Server closed. Restarting...");
+        spawn("node", ["."], { cwd: __dirname, detached: true, stdio: "ignore" }).unref();
+        process.exit(0);
+    });
+}
