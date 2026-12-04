@@ -2,6 +2,7 @@ const path = require('path');
 const http = require('http');
 const fs = require('fs');
 const fetch = require('node-fetch');
+const { exec, spawn } = require('child_process');
 if (!fs.existsSync("./config.json")) {
     if (!fs.existsSync("../../config.json")) {
         console.log("SUROOM-BACKEND > Config file not found. Please create a config.json file in the root directory.");
@@ -12,6 +13,7 @@ if (!fs.existsSync("./config.json")) {
 const config = JSON.parse(fs.readFileSync("./config.json", "utf-8"));
 const crypto = require('crypto');
 const uploadEndpoints = [];
+let currentVersion = null;
 
 function execute(command, options = {}) {
     return new Promise((resolve, reject) => {
@@ -21,6 +23,9 @@ function execute(command, options = {}) {
         });
     });
 }
+(async () => {
+    currentVersion = (await execute("git rev-parse origin/main", { cwd: path.resolve(__dirname, "../") })).stdout.trim();
+})();
 const server = http.createServer(async function (req, res) {
     const directory = req.url.substring(1).split("/");
     let query = directory.pop().split("?");
@@ -53,6 +58,7 @@ const server = http.createServer(async function (req, res) {
             b += c;
         });
         req.on("end", function () {
+            let r = null;
             if (b == "") {
                 t = 0;
                 b = null;
@@ -77,7 +83,6 @@ const server = http.createServer(async function (req, res) {
         res.writeHead(statusCode, headers);
         res.end(JSON.stringify(data));
     }
-    console.log(`SUROOM-BACKEND > ${req.method} ${req.url} - ${body.exists ? (body.json ? "JSON" : "Text") : "No Body"}`);
     if (directory[0] === "githubcommited") {
         if (!config.github || !config.github.webhookSecret) returnResponse(500, {}, { e: "GitHub webhook secret not configured. Please set the webhookSecret in config.json." });
         if (req.method === "POST") {
@@ -95,7 +100,7 @@ const server = http.createServer(async function (req, res) {
         else returnResponse(405, {}, { e: "Method not allowed. Please use POST." });
     }
     else if (directory[0] === "version") {
-         
+        returnResponse(200, {}, { version: currentVersion });
     }
     else if (directory[0] === "search") {
         // Parameters: query, building, room type, capacity, facilities, availability.
@@ -123,4 +128,30 @@ server.listen(config.port, function (error) {
 })
 async function checkForUpdates(commit) {
     console.log(commit)
+    await execute("git switch main", { cwd: path.resolve(__dirname, "../") });
+    await execute("git fetch origin", { cwd: path.resolve(__dirname, "../") });
+    const newCommitHash = (await execute("git rev-parse origin/main", { cwd: path.resolve(__dirname, "../") })).stdout.trim();
+    if (newCommitHash === currentVersion) {
+        console.log("SUROOM-BACKEND > No new commits detected.");
+        return;
+    }
+    const { stdout } = await execute("git diff --name-only HEAD..origin/main -- backend/", { cwd: path.resolve(__dirname, "../") });
+    const backendChanges = stdout.trim().split("\n").map(s => s.substring(9)).map(s => s.trim()).filter(s => s.length > 0);
+    if (backendChanges.length > 0) {
+        console.log("SUROOM-BACKEND > Backend changes detected. Restarting server...");
+        await execute("git reset --hard origin/main", { cwd: path.resolve(__dirname, "../") });
+        restartServer();
+    }
+    else {
+        console.log("SUROOM-BACKEND > No backend changes detected.");
+        currentVersion = newCommitHash;
+    }
+}
+function restartServer() {
+    console.log("SUROOM-BACKEND > Restarting server...");
+    server.close(() => {
+        console.log("SUROOM-BACKEND > Server closed. Restarting...");
+        spawn("node", ["."], {cwd: __dirname,detached: true,stdio: "ignore"}).unref();
+        process.exit(0);
+    });
 }
