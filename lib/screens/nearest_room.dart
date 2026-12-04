@@ -6,7 +6,6 @@ import '../models/room_availability.dart';
 import '../models/schedule.dart';
 import '../services/room_service.dart';
 import '../services/schedule_service.dart';
-import 'room_details.dart';
 
 class FindRoomPage extends StatefulWidget {
   final VoidCallback? onBack;
