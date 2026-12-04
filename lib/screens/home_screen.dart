@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app_colors.dart';
+import '../models/campus_event.dart';
+import '../services/event_service.dart';
 import 'bottom_navigation.dart';
 import 'search_room_page.dart';
 import 'my_account_page.dart';
@@ -61,12 +63,12 @@ class _HomeBody extends StatelessWidget {
         ),
         SizedBox(height: 12),
         _ActionTile(
-          icon: Icons.search,
-          title: 'Search Room',
-          subtitle: 'Search by room ID or filters',
-          onClick: () => {
-            Navigator.pushNamed(context, '/search_room_page'),
-          }
+            icon: Icons.search,
+            title: 'Search Room',
+            subtitle: 'Search by room ID or filters',
+            onClick: () => {
+              Navigator.pushNamed(context, '/search_room_page'),
+            }
         ),
         SizedBox(height: 16),
         _CampusMapButton(),
@@ -156,6 +158,17 @@ PreferredSizeWidget _buildAppBar(
 class _ActivitiesCard extends StatelessWidget {
   const _ActivitiesCard();
 
+  static const _months = [
+    'JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN',
+    'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'
+  ];
+
+  Widget _note(String text) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: Text(text,
+        style: const TextStyle(color: Colors.white70, fontSize: 14)),
+  );
+
   void _open(BuildContext context) {
     Navigator.pushNamed(context, '/activities');
   }
@@ -206,18 +219,30 @@ class _ActivitiesCard extends StatelessWidget {
               style: TextStyle(color: Colors.white70, fontSize: 14),
             ),
             const SizedBox(height: 12),
-            const _EventItem(
-              day: '02',
-              month: 'NOV',
-              title: 'Board games & good company',
-              info: '16:30 · University Center',
-            ),
-            const SizedBox(height: 14),
-            const _EventItem(
-              day: '03',
-              month: 'NOV',
-              title: 'A conversation on climate',
-              info: '18:00 · FASS G062',
+            FutureBuilder<List<CampusEvent>>(
+              future: EventService.fetchUpcomingEvents(),
+              builder: (context, snap) {
+                if (snap.connectionState != ConnectionState.done) {
+                  return _note('Loading events…');
+                }
+                if (snap.hasError) return _note('Events could not be loaded.');
+                final events = snap.data ?? [];
+                if (events.isEmpty) return _note('No upcoming events.');
+
+                return Column(
+                  children: [
+                    for (final e in events.take(2)) ...[
+                      _EventItem(
+                        day: e.date.day.toString().padLeft(2, '0'),
+                        month: _months[e.date.month - 1],
+                        title: e.name,
+                        info: '${e.beginTime} · ${e.roomName}',
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+                  ],
+                );
+              },
             ),
           ],
         ),
@@ -300,45 +325,45 @@ class _ActionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      onTap: onClick,
-      child: Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: AppColors.cream,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              width: 76,
-              color: AppColors.teal,
-              child: Icon(icon, color: Colors.white, size: 28),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 22, 10, 22),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title,
-                        style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.dark)),
-                    const SizedBox(height: 4),
-                    Text(subtitle,
-                        style: const TextStyle(
-                            fontSize: 15, color: AppColors.dark)),
-                    ],
+        onTap: onClick,
+        child: Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: AppColors.cream,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  width: 76,
+                  color: AppColors.teal,
+                  child: Icon(icon, color: Colors.white, size: 28),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 22, 10, 22),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title,
+                            style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.dark)),
+                        const SizedBox(height: 4),
+                        Text(subtitle,
+                            style: const TextStyle(
+                                fontSize: 15, color: AppColors.dark)),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      )
+        )
     );
   }
 }

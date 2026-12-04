@@ -44,8 +44,8 @@ class ScheduleService {
       'p_room_code': roomCode,
     });
     final auth = base64Encode(utf8.encode('$_username:$_password'));
-    final response =
-    await http.get(url, headers: {'Authorization': 'Basic $auth'});
+    print('AUTH CHECK user=${_username.length} pass=${_password.length}');
+    final response = await http.get(url, headers: {'Authorization': 'Basic $auth'});
 
     if (response.statusCode != 200) {
       throw Exception('Schedules could not be loaded: ${response.statusCode}');

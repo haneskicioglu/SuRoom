@@ -44,7 +44,7 @@ class SuRoomApp extends StatelessWidget {
         '/building_map' : (context) => const BuildingMap(),
         '/nearest_room' : (context) => const FindRoomPage(),
         '/room_schedule' : (context) => const RoomScheduleScreen(),
-        '/sensor_debug': (context) => const SensorDebugScreen(),
+        //'/sensor_debug': (context) => const SensorDebugScreen(),
       }
     );
   }
