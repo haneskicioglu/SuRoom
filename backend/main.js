@@ -13,6 +13,14 @@ const config = JSON.parse(fs.readFileSync("./config.json", "utf-8"));
 const crypto = require('crypto');
 const uploadEndpoints = [];
 
+function execute(command, options = {}) {
+    return new Promise((resolve, reject) => {
+        exec(command, options, (error, stdout, stderr) => {
+            if (error) return reject(error);
+            resolve({ stdout, stderr });
+        });
+    });
+}
 const server = http.createServer(async function (req, res) {
     const directory = req.url.substring(1).split("/");
     let query = directory.pop().split("?");
@@ -68,6 +76,7 @@ const server = http.createServer(async function (req, res) {
         res.writeHead(statusCode, headers);
         res.end(JSON.stringify(data));
     }
+    console.log(`SUROOM-BACKEND > ${req.method} ${req.url} - ${body.exists ? (body.json ? "JSON" : "Text") : "No Body"}`);
     if (directory[0] === "githubcommited") {
         if (!config.github || !config.github.webhookSecret) returnResponse(500, {}, { e: "GitHub webhook secret not configured. Please set the webhookSecret in config.json." });
         if (req.method === "POST") {
@@ -76,9 +85,8 @@ const server = http.createServer(async function (req, res) {
             const sigBuffer = Buffer.from(req.headers["x-hub-signature-256"], "utf8");
             const expectedBuffer = Buffer.from(expectedSignature, "utf8");
             if (sigBuffer.length === expectedBuffer.length && crypto.timingSafeEqual(sigBuffer, expectedBuffer)) {
-                
                 returnResponse(200, {}, { e: "Webhook received." });
-
+                checkForUpdates(body.data);
             }
             else returnResponse(401, {}, { e: "Invalid signature. Please check your GitHub webhook secret." });
         }
@@ -111,3 +119,6 @@ server.listen(config.port, function (error) {
         console.log("SUROOM-BACKEND > Listening on " + config.port);
     }
 })
+async function checkForUpdates(commit) {
+    console.log(commit)
+}
