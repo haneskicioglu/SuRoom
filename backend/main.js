@@ -26,6 +26,18 @@ function execute(command, options = {}) {
 (async () => {
     currentVersion = (await execute("git rev-parse origin/main", { cwd: path.resolve(__dirname, "../") })).stdout.trim();
 })();
+
+async function fetchSUIS(endpoint) {
+    const response = await fetch(`https://suis.sabanciuniv.edu/${endpoint}`, {
+        method: "GET",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Basic ${Buffer.from(`${config.suis.user}:${config.suis.pass}`).toString("base64")}`
+        }
+    });
+    return response.json();
+}
+
 const server = http.createServer(async function (req, res) {
     const directory = req.url.substring(1).split("/");
     let query = directory.pop().split("?");
@@ -92,7 +104,6 @@ const server = http.createServer(async function (req, res) {
             const expectedBuffer = Buffer.from(expectedSignature, "utf8");
             if (sigBuffer.length === expectedBuffer.length && crypto.timingSafeEqual(sigBuffer, expectedBuffer)) {
                 returnResponse(200, {}, { e: "Webhook received." });
-                console.log(query);
                 checkForUpdates(body.data);
             }
             else returnResponse(401, {}, { e: "Invalid signature. Please check your GitHub webhook secret." });
@@ -104,6 +115,10 @@ const server = http.createServer(async function (req, res) {
     }
     else if (directory[0] === "search") {
         // Parameters: query, building, room type, capacity, facilities, availability.
+    }
+    else if (directory[0] === "getallrooms") {
+        const rooms = await fetchSUIS("prod/sis_api.room_service.api_get_rooms");
+        returnResponse(200, {}, rooms);
     }
     else if (directory[0] === "room") {
         // Parameters: room ID.
