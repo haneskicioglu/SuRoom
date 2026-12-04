@@ -36,6 +36,7 @@ const server = http.createServer(async function (req, res) {
     else {
         query = query.length > 0 ? { [query.split("=")[0]]: query.split("=")[1] } : {};
     }
+    if (directory[directory.length - 1].endsWith("?")) directory[directory.length - 1] = directory[directory.length - 1].substring(0, directory[directory.length - 1].length - 1);
     const isUpload = uploadEndpoints[directory.join("/")] && uploadEndpoints[directory.join("/")].includes(req.method);
     if (!isUpload) {
         const sizeHeader = req.headers["content-length"];
@@ -86,6 +87,7 @@ const server = http.createServer(async function (req, res) {
             const expectedBuffer = Buffer.from(expectedSignature, "utf8");
             if (sigBuffer.length === expectedBuffer.length && crypto.timingSafeEqual(sigBuffer, expectedBuffer)) {
                 returnResponse(200, {}, { e: "Webhook received." });
+                console.log(query);
                 checkForUpdates(body.data);
             }
             else returnResponse(401, {}, { e: "Invalid signature. Please check your GitHub webhook secret." });
