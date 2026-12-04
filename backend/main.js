@@ -2,6 +2,13 @@ const path = require('path');
 const http = require('http');
 const fs = require('fs');
 const fetch = require('node-fetch');
+if (!fs.existsSync("./config.json")) {
+    if (!fs.existsSync("../../config.json")) {
+        console.log("SUROOM-BACKEND > Config file not found. Please create a config.json file in the root directory.");
+        process.exit(1);
+    }
+    fs.copyFileSync("../../config.json", "./config.json");
+}
 const config = JSON.parse(fs.readFileSync("./config.json", "utf-8"));
 const crypto = require('crypto');
 const uploadEndpoints = [];
@@ -42,6 +49,7 @@ const server = http.createServer(async function (req, res) {
                 b = null;
             }
             else {
+                r = b;
                 try {
                     b = JSON.parse(b);
                     t = 2;
@@ -49,7 +57,7 @@ const server = http.createServer(async function (req, res) {
                     t = 1;
                 }
             }
-            resolve({ exists: t !== 0, json: t === 2, data: b, err: null });
+            resolve({ exists: t !== 0, json: t === 2, data: b, err: null, raw: r });
         });
         req.on("error", function (err) {
             reject(err);
@@ -60,13 +68,37 @@ const server = http.createServer(async function (req, res) {
         res.writeHead(statusCode, headers);
         res.end(JSON.stringify(data));
     }
-    if (directory[0] === "login") {
+    if (directory[0] === "githubcommitted") {
+        if (!config.github || !config.github.webhookSecret) returnResponse(500, {}, { e: "GitHub webhook secret not configured. Please set the webhookSecret in config.json." });
+        if (req.method === "POST") {
+            if (!req.headers["x-hub-signature-256"]) returnResponse(401, {}, { e: "Missing X-Hub-Signature-256 header. Please ensure your GitHub webhook is configured correctly." });
+            const expectedSignature = "sha256=" + crypto.createHmac("sha256", config.github.webhookSecret).update(body.raw).digest("hex");
+            const sigBuffer = Buffer.from(req.headers["x-hub-signature-256"], "utf8");
+            const expectedBuffer = Buffer.from(expectedSignature, "utf8");
+            if (sigBuffer.length === expectedBuffer.length && crypto.timingSafeEqual(sigBuffer, expectedBuffer)) {
+                
+                returnResponse(200, {}, { e: "Webhook received." });
+
+            }
+            else returnResponse(401, {}, { e: "Invalid signature. Please check your GitHub webhook secret." });
+        }
+        else returnResponse(405, {}, { e: "Method not allowed. Please use POST." });
+    }
+    else if (directory[0] === "version") {
+         
+    }
+    else if (directory[0] === "search") {
+        // Parameters: query, building, room type, capacity, facilities, availability.
+    }
+    else if (directory[0] === "room") {
+        // Parameters: room ID.
+    }
+    else if (directory[0] === "login") {
         returnResponse(200, {}, { e: "Login endpoint" });
     }
     else {
         returnResponse(404, {}, { e: "Endpoint not found" });
     }
-    
 })
 function delay(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
