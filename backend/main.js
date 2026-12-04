@@ -105,7 +105,7 @@ const server = http.createServer(async function (req, res) {
                 const expectedBuffer = Buffer.from(expectedSignature, "utf8");
                 if (sigBuffer.length === expectedBuffer.length && crypto.timingSafeEqual(sigBuffer, expectedBuffer)) {
                     returnResponse(200, {}, { e: "Webhook received." });
-                    checkForUpdates(body.data);
+                    checkForUpdates();
                 }
                 else returnResponse(401, {}, { e: "Invalid signature. Please check your GitHub webhook secret." });
             }
@@ -148,8 +148,7 @@ server.listen(config.port, function (error) {
         console.log("SUROOM-BACKEND > Listening on " + config.port);
     }
 })
-async function checkForUpdates(commit) {
-    console.log(commit)
+async function checkForUpdates() {
     await execute("git switch main", { cwd: path.resolve(__dirname, "../") });
     await execute("git fetch origin", { cwd: path.resolve(__dirname, "../") });
     const newCommitHash = (await execute("git rev-parse origin/main", { cwd: path.resolve(__dirname, "../") })).stdout.trim();
