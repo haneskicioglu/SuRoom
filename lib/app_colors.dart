@@ -77,6 +77,18 @@ class AttributeTags {
     "CIRCULAR": {'name': "Circular Table", 'icon': Icons.table_bar_outlined},
     "NO_WINDOWS": {'name': "No Windows", 'icon': Icons.web_asset_off},
     'LOCKED': {'name': "Requires Keys", 'svg': 'assets/icons/locked.svg'},
+    'Amphi shaped': {'name': "Amphitheatre", 'icon': Icons.stairs_outlined},
+    'Internet DataPort (Instructor)': {'name': "Wired Network", 'icon': Icons.lan_outlined},
+    'Online/Hbyrid Room': {'name': "Hybrid Room", 'icon': Icons.videocam_outlined},
+    'PC': {'name': "PC", 'icon': Icons.computer_outlined},
+    'PC(Wacom)': {'name': "PC (Wacom)", 'icon': Icons.draw_outlined},
+    'Projector Sys.': {'name': "Projector", 'icon': Icons.slideshow_outlined},
+    'SimultaneousTranslation System': {'name': "Translation System", 'icon': Icons.translate},
+    'Sound System': {'name': "Sound System", 'icon': Icons.speaker_outlined},
+    'Whiteboard': {'name': "Whiteboard", 'svg': "assets/icons/blackboard.svg"},
+    'Wireless Hand Mic.': {'name': "Hand Mic", 'icon': Icons.mic_none_outlined},
+    'Wireless Lavalier Mic.': {'name': "Lavalier Mic", 'icon': Icons.mic_external_on},
+    'Without Window': {'name': "No Windows", 'icon': Icons.web_asset_off},
   };
 
   static Map<String, RoomAttributeIcon> attributeIcons = attributes.map((key, value) {
