@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:hello_flutter/screens/room_schedule.dart';
+import 'package:SURoom/screens/room_schedule.dart';
 
 import 'app_colors.dart';
 import 'screens/home_screen.dart';
