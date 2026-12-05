@@ -121,3 +121,9 @@ app.*.symbols
 .DS_Store
 # Widget Preview related
 .widget_preview/
+
+# Firebase API key related
+firebase.json
+android/app/google-services.json
+ios/Runner/GoogleService-Info.plist
+lib/firebase_options.dart
