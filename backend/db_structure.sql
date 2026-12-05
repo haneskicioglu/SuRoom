@@ -1,3 +1,5 @@
+CREATE DATABASE IF NOT EXISTS suroom_db;
+
 USE suroom_db;
 
 CREATE TABLE IF NOT EXISTS `room` (
@@ -107,7 +109,7 @@ CREATE TABLE IF NOT EXISTS `hardcodedClub` (
 
 
 CREATE TABLE IF NOT EXISTS `session` (
-	`token` TEXT(65535) NOT NULL,
+	`token` VARCHAR(128) NOT NULL,
 	`user` VARCHAR(255) NOT NULL,
 	`lastContact` TIMESTAMP NOT NULL,
 	PRIMARY KEY(`token`)
