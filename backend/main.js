@@ -122,7 +122,7 @@ const server = http.createServer(async function (req, res) {
             const thisDate = today.toISOString().split("T")[0];
             const events = await database.searchEvents(query?.building, undefined, thisDate, thisDate);
             const roomIdsWithEvents = await database.getCurrentEvents(room, events);
-            returnResponse(200, roomIdsWithEvents);
+            returnResponse(200, {}, roomIdsWithEvents);
         }
         else if (directory[0] === "room") {
             // Parameters: room ID.
