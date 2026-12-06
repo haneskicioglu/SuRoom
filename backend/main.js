@@ -115,7 +115,7 @@ const server = http.createServer(async function (req, res) {
         else if (directory[0] === "search") {
             const roomRaw = await database.searchRooms(query?.building, query?.capacity)
             const room = roomRaw.map(r => {
-                r.facilities = r.facilities.split(",").map(f => f.trim());
+                if (r.attributes) r.attributes = r.attributes.split(",").map(f => f.trim());
                 return r;
             });
             const today = new Date();
