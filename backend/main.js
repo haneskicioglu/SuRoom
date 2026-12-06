@@ -111,7 +111,7 @@ const server = http.createServer(async function (req, res) {
             // Parameters: room ID.
         }
         else if (directory[0] === "dbtest") {
-            returnResponse(200, {}, await database.getRooms());
+            returnResponse(200, {}, JSON.stringify(await database.getAllRooms(), null, 2));
         }
         else if (directory[0] === "login") {
             returnResponse(200, {}, { e: "Login endpoint" });
