@@ -113,7 +113,8 @@ const server = http.createServer(async function (req, res) {
             returnResponse(200, {}, { version: currentVersion });
         }
         else if (directory[0] === "search") {
-            const room = await database.searchRooms(query?.building, query?.capacity).map(r => {
+            const roomRaw = await database.searchRooms(query?.building, query?.capacity)
+            const room = roomRaw.map(r => {
                 r.facilities = r.facilities.split(",").map(f => f.trim());
                 return r;
             });
