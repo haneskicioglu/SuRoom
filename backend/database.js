@@ -447,7 +447,7 @@ async function getCurrentEvents(rooms, events) {
         const endTime = new Date(today.getFullYear(), today.getMonth(), today.getDate(), endTimeParts[0], endTimeParts[1], endTimeParts[2]);
         if (today >= startTime && today <= endTime) {
           event.currentlyHappening = true;
-          event.until = endTime.toISOString().split('T')[1].substring(0, 5);
+          event.until = event.endTime.slice(0, 5);
         }
       }
     }
@@ -458,7 +458,7 @@ async function getCurrentEvents(rooms, events) {
       const endDate = new Date(event.endRepeat);
       if (today < startDate) {
         event.currentlyHappening = false;
-        event.until = startDate.toISOString().split('T')[1].substring(0, 5);
+        event.until = event.startTime.slice(0, 5);
       } else if (today > endDate) {
         event.currentlyHappening = false;
         event.until = null;
