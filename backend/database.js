@@ -421,7 +421,18 @@ async function searchRooms(building, capacity) {
   }
   const query = `SELECT * FROM room` + (conditions.length > 0 ? ' WHERE ' + conditions.join(' AND ') : '');
   const [rows] = await pool.promise().execute(query, params);
-  return rows;
+  const resultRows = rows.map(r => {
+    if (r.attributes) {
+      if (typeof r.attributes === "string" && r.attributes.trim().length === 0) {
+        r.attributes = [];
+      }
+      else {
+        r.attributes = r.attributes.split(",").map(f => f.trim());
+      }
+    }
+    return r;
+  });
+  return resultRows;
 }
 module.exports.searchRooms = searchRooms;
 async function getCurrentEvents(rooms, events) {
