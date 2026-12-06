@@ -227,7 +227,11 @@ async function fetchEvents() {
     const eventsToRemove = [];
     for (const room of rooms) {
       const events = await fetchSUIS("prod/sis_api.room_schedule_service.api_get_room_schedule?p_building_code=" + room.building + "&p_room_code=" + room.code);
-      if (events.status == "0" || !Array.isArray(events)) continue;
+      if (events.status == "0" || !Array.isArray(events)) {
+        console.error(`Failed to fetch events for room ${room.building} ${room.code} from SUIS API`);
+        continue;
+      };
+      console.log(`Fetched ${events.length} events for room ${room.building} ${room.code}`);
       for (const event of events) {
         const eventKey = `${event.crn}|${room.building}|${room.code}|${event.start_date}|${event.begin_time}:00`;
         if (!existingEventKeys.has(eventKey)) {
@@ -268,6 +272,9 @@ async function fetchEvents() {
           };
           eventsToAdd.push(eventObj);
         }
+        else {
+          console.log(`Event already exists: ${eventKey}`);
+        }
         if (existingEventKeys.has(eventKey)) {
           existingEventKeys.delete(eventKey);
         }
@@ -282,7 +289,7 @@ async function fetchEvents() {
       await connection.beginTransaction();
       if (eventsToAdd.length > 0) {
         const adds = [];
-        const addValues = [];
+        let addValues = [];
         eventsToAdd.forEach(event => {
           addValues.push([
             event.id, event.building, event.roomcode, event.isCourse, event.isRepeat,
@@ -292,34 +299,47 @@ async function fetchEvents() {
           ]);
           if (addValues.length === 500) {
             adds.push(addValues);
-            addValues.splice(0, addValues.length);
+            addValues = [];
           }
         });
         if (addValues.length > 0) {
           adds.push(addValues);
         }
         for (const av of adds) {
-          await connection.execute('INSERT INTO event (id, building, roomcode, isCourse, isRepeat, startRepeat, endRepeat, repeatDays, startTime, endTime, courseInfo, eventName, occupier, additionalInfo, clubCode, clubEstimated) VALUES ' + av.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', '), av.flat());
+          const result = await connection.execute('INSERT INTO event (id, building, roomcode, isCourse, isRepeat, startRepeat, endRepeat, repeatDays, startTime, endTime, courseInfo, eventName, occupier, additionalInfo, clubCode, clubEstimated) VALUES ' + av.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', '), av.flat());
+          if (result[0].affectedRows !== av.length) {
+            console.error(`Expected to add ${av.length} events, but only added ${result[0].affectedRows}`);
+          }
+          else {
+            console.log(`Added ${result[0].affectedRows} events`);
+          }
         }
       }
       if (eventsToRemove.length > 0) {
         const removes = [];
-        const removeValues = [];
+        let removeValues = [];
         eventsToRemove.forEach(event => {
           removeValues.push([event.id, event.building, event.roomcode, event.startRepeat, event.startTime]);
           if (removeValues.length === 500) {
             removes.push(removeValues);
-            removeValues.splice(0, removeValues.length);
+            removeValues = [];
           }
         });
         if (removeValues.length > 0) {
           removes.push(removeValues);
         }
         for (const rv of removes) {
-          await connection.execute('DELETE FROM event WHERE ' + rv.map(() => '(id = ? AND building = ? AND roomcode = ? AND startRepeat = ? AND startTime = ?)').join(' OR '), rv.flat());
+          const result = await connection.execute('DELETE FROM event WHERE ' + rv.map(() => '(id = ? AND building = ? AND roomcode = ? AND startRepeat = ? AND startTime = ?)').join(' OR '), rv.flat());
+          if (result[0].affectedRows !== rv.length) {
+            console.error(`Expected to remove ${rv.length} events, but only removed ${result[0].affectedRows}`);
+          }
+          else {
+            console.log(`Removed ${result[0].affectedRows} events`);
+          }
         }
       }
       await connection.commit();
+      console.log("Done!");
       return { s: true, eventsAdded: eventsToAdd.length, eventsRemoved: eventsToRemove.length };
     }
     catch (error) {
@@ -347,36 +367,44 @@ async function getAllEvents() {
 }
 module.exports.getAllEvents = getAllEvents;
 async function searchEvents(building, roomcode, startDate, endDate) {
-  let query = 'SELECT * FROM event WHERE ';
-  if (startDate && startDate.trim() !== '') {
-    query += 'startRepeat >= ?';
+  const conditions = [];
+  const params = [];
+  if (building && building.trim() !== "") {
+    conditions.push('building = ?');
+    params.push(building);
   }
-  if (endDate && endDate.trim() !== '') {
-    query += (startDate && startDate.trim() !== '' ? ' AND ' : '') + 'endRepeat <= ?';
+  if (roomcode && roomcode.trim() !== "") {
+    conditions.push('roomcode = ?');
+    params.push(roomcode);
   }
-  if (building && building.trim() !== '') {
-    query += (startDate && startDate.trim() !== '' || endDate && endDate.trim() !== '' ? ' AND ' : '') + 'building = ?';
+  if (startDate && startDate.trim() !== "") {
+    conditions.push('startRepeat <= ?');
+    params.push(startDate);
   }
-  if (roomcode && roomcode.trim() !== '') {
-    query += (startDate && startDate.trim() !== '' || endDate && endDate.trim() !== '' || building && building.trim() !== '' ? ' AND ' : '') + 'roomcode = ?';
+  if (endDate && endDate.trim() !== "") {
+    conditions.push('endRepeat >= ?');
+    params.push(endDate);
   }
-  if (!startDate || startDate.trim() === '' && !endDate || endDate.trim() === '') {
-    const dayCodes = [];
+  const dayCodes = ['U', 'M', 'T', 'W', 'R', 'F', 'S'];
+  if (startDate && endDate) {
     const start = new Date(startDate);
     const end = new Date(endDate);
+    const daysInRange = new Set();
     for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-      const day = d.getDay();
-      if (day === 0) dayCodes.push('U');
-      else if (day === 1) dayCodes.push('M');
-      else if (day === 2) dayCodes.push('T');
-      else if (day === 3) dayCodes.push('W');
-      else if (day === 4) dayCodes.push('R');
-      else if (day === 5) dayCodes.push('F');
-      else if (day === 6) dayCodes.push('S');
+      const dayCode = dayCodes[d.getDay()];
+      daysInRange.add(dayCode);
     }
-    query += ' AND (' + dayCodes.map(dc => `repeatDays LIKE '%${dc}%'`).join(' OR ') + ')';
+    if (daysInRange.size > 0) {
+      const dayConditions = Array.from(daysInRange).map(() => 'FIND_IN_SET(?, repeatDays) > 0').join(' OR ');
+      conditions.push(`(${dayConditions})`);
+      params.push(...daysInRange);
+    }
   }
-  const [rows] = await pool.promise().execute(query, [building, roomcode, startDate, endDate]);
+
+  const [rows] = await pool.promise().execute(
+    `SELECT * FROM event WHERE ${conditions.join(' AND ')}`,
+    params
+  );
   return rows;
 }
 module.exports.searchEvents = searchEvents;

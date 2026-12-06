@@ -90,9 +90,9 @@ const server = http.createServer(async function (req, res) {
             res.end(data);
         }
         function returnHeaderOnly(statusCode = 200, headers = {}) {
+            res.headersSent = true;
             headers["Content-Type"] = "application/json; charset=utf-8";
             res.writeHead(statusCode, headers);
-            res.headersSent = true;
         }
         if (directory[0] === "githubcommited") {
             if (!config.github || !config.github.webhookSecret) returnResponse(500, {}, { e: "GitHub webhook secret not configured. Please set the webhookSecret in config.json." });
@@ -131,8 +131,7 @@ const server = http.createServer(async function (req, res) {
             returnResponse(200, {}, await database.fetchEvents());
         }
         else if (directory[0] === "searchevents") {
-            returnHeaderOnly(200, {"x-query-object": JSON.stringify(query)});
-            returnResponse(200, {}, await database.searchEvents(query.building, query.room, query.startDate, query.endDate));
+            returnResponse(200, {"x-query-object": JSON.stringify(query)}, await database.searchEvents(query?.building, query?.room, query?.startDate, query?.endDate));
         }
         else if (directory[0] === "login") {
             returnResponse(200, {}, { e: "Login endpoint" });
