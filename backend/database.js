@@ -267,17 +267,43 @@ async function fetchEvents() {
     try {
       await connection.beginTransaction();
       if (eventsToAdd.length > 0) {
-        const addValues = eventsToAdd.map(event => [
-          event.id, event.building, event.roomcode, event.isCourse, event.isRepeat,
-          event.startRepeat, event.endRepeat, event.repeatDays, event.startTime,
-          event.endTime, event.courseInfo, event.eventName, event.occupier,
-          event.additionalInfo, event.clubCode, event.clubEstimated
-        ]);
-        await connection.execute('INSERT INTO event (id, building, roomcode, isCourse, isRepeat, startRepeat, endRepeat, repeatDays, startTime, endTime, courseInfo, eventName, occupier, additionalInfo, clubCode, clubEstimated) VALUES ' + addValues.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', '), addValues.flat());
+        const adds = [];
+        const addValues = [];
+        eventsToAdd.forEach(event => {
+          addValues.push([
+            event.id, event.building, event.roomcode, event.isCourse, event.isRepeat,
+            event.startRepeat, event.endRepeat, event.repeatDays, event.startTime,
+            event.endTime, event.courseInfo, event.eventName, event.occupier,
+            event.additionalInfo, event.clubCode, event.clubEstimated
+          ]);
+          if (addValues.length === 500) {
+            adds.push(addValues);
+            addValues.splice(0, addValues.length);
+          }
+        });
+        if (addValues.length > 0) {
+          adds.push(addValues);
+        }
+        for (const av of adds) {
+          await connection.execute('INSERT INTO event (id, building, roomcode, isCourse, isRepeat, startRepeat, endRepeat, repeatDays, startTime, endTime, courseInfo, eventName, occupier, additionalInfo, clubCode, clubEstimated) VALUES ' + av.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', '), av.flat());
+        }
       }
       if (eventsToRemove.length > 0) {
-        const removeValues = eventsToRemove.map(event => [event.id, event.building, event.roomcode, event.startRepeat, event.startTime]);
-        await connection.execute('DELETE FROM event WHERE ' + removeValues.map(() => '(id = ? AND building = ? AND roomcode = ? AND startRepeat = ? AND startTime = ?)').join(' OR '), removeValues.flat());
+        const removes = [];
+        const removeValues = [];
+        eventsToRemove.forEach(event => {
+          removeValues.push([event.id, event.building, event.roomcode, event.startRepeat, event.startTime]);
+          if (removeValues.length === 500) {
+            removes.push(removeValues);
+            removeValues.splice(0, removeValues.length);
+          }
+        });
+        if (removeValues.length > 0) {
+          removes.push(removeValues);
+        }
+        for (const rv of removes) {
+          await connection.execute('DELETE FROM event WHERE ' + rv.map(() => '(id = ? AND building = ? AND roomcode = ? AND startRepeat = ? AND startTime = ?)').join(' OR '), rv.flat());
+        }
       }
       await connection.commit();
       return { s: true, eventsAdded: eventsToAdd.length, eventsRemoved: eventsToRemove.length };

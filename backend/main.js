@@ -82,10 +82,17 @@ const server = http.createServer(async function (req, res) {
             });
         }).catch(err => ({ exists: false, json: false, data: null, err: err }));
         function returnResponse(statusCode = 200, headers = {}, data) {
-            headers["Content-Type"] = "application/json";
-            res.writeHead(statusCode, headers);
+            if (res.headersSent) {
+                headers["Content-Type"] = "application/json";
+                res.writeHead(statusCode, headers);
+            }
             if (typeof data === "object") data = JSON.stringify(data);
             res.end(data);
+        }
+        function returnHeaderOnly(statusCode = 200, headers = {}) {
+            headers["Content-Type"] = "application/json";
+            res.writeHead(statusCode, headers);
+            res.headersSent = true;
         }
         if (directory[0] === "githubcommited") {
             if (!config.github || !config.github.webhookSecret) returnResponse(500, {}, { e: "GitHub webhook secret not configured. Please set the webhookSecret in config.json." });
