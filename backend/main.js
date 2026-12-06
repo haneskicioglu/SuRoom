@@ -138,13 +138,14 @@ const server = http.createServer(async function (req, res) {
                 else {
                     const today = new Date();
                     const thisDate = today.toISOString().split("T")[0];
+                    
                     const events = await database.searchEvents(directory[1], directory[2], thisDate, thisDate);
                     const roomWithEvent = database.getCurrentEvents([room], events);
                     if (roomWithEvent.length === 0) returnResponse(404, {}, { e: "Schedule not found!" });
                     else {
                         const roomData = roomWithEvent[0];
                         roomData.schedule = events;
-                        returnResponse(200, {}, roomData);
+                        returnResponse(200, {"x-thisdate": thisDate}, roomData);
                     }
                    
                 }
