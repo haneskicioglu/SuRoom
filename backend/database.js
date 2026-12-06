@@ -111,7 +111,7 @@ async function fetchRooms() {
     try {
       await connection.beginTransaction();
       if (buildingsToAdd.length > 0) {
-        const addValues = buildingsToAdd.map(building => [building.building,building.name]);
+        const addValues = buildingsToAdd.map(building => [building.building, building.name]);
         await connection.execute('INSERT INTO building (building, name) VALUES ' + addValues.map(() => '(?, ?)').join(', '), addValues.flat());
       }
       if (budldingsToUpdate.length > 0) {
@@ -131,7 +131,7 @@ async function fetchRooms() {
             room.category ?? null, room.capacity ?? null, room.efficiency ?? null,
             room.attributes ? room.attributes.join(',') : null,
             room.aliases ? (Array.isArray(room.aliases) ? room.aliases.join(',') : room.aliases) : null,
-            "https://w6.sabanciuniv.edu/fens/virtual-tours/"+room.building_code.toLowerCase()+"/"+room.room_code
+            "https://w6.sabanciuniv.edu/fens/virtual-tours/" + room.building_code.toLowerCase() + "/" + room.room_code
           ];
         });
         await connection.execute('INSERT INTO room (building, code, description, category, capacity, efficiency, attributes, aliases, tourURL) VALUES ' + addValues.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', '), addValues.flat());
@@ -201,8 +201,92 @@ async function fetchRooms() {
   }
 }
 module.exports.fetchRooms = fetchRooms;
+async function fetchEvents() {
+  try {
+    const [rooms] = await pool.promise().execute('SELECT building, code FROM room');
+    const [existingEvents] = await pool.promise().execute('SELECT * FROM event');
+    const existingEventKeys = new Set(existingEvents.map(event => `${event.id}|${event.building}|${event.roomcode}|${event.startRepeat}|${event.startTime}`));
+    const eventsToAdd = [];
+    const eventsToRemove = [];
+    for (const room of rooms) {
+      const events = await fetchSUIS("prod/sis_api.room_schedule_service.api_get_room_schedule?p_building_code=" + room.building + "&p_room_code=" + room.code);
+      if (events.status == "0" || !Array.isArray(events)) continue;
+      for (const event of events) {
+        const eventKey = `${event.crn}|${room.building}|${room.code}|${event.start_date}|${event.begin_time}:00`;
+        if (!existingEventKeys.has(eventKey)) {
+          const eventObj = {
+            id: event.crn,
+            building: room.building,
+            roomcode: room.code,
+            isCourse: event.type === "course",
+            isRepeat: event.start_date !== event.end_date,
+            startRepeat: event.start_date,
+            endRepeat: event.end_date,
+            repeatDays: event.day_code,
+            startTime: event.begin_time + ":00",
+            endTime: event.end_time + ":00",
+            courseInfo: event.type === "course" ? JSON.stringify({
+              course: event.course_code,
+              title: event.course_title,
+              instructors: event.instructors
+            }) : null,
+            eventName: event.type === "course" ? event.course_code + " - " + event.course_title : event.event_name,
+            occupier: event.contact_name ? event.contact_name : (event.type === "course" ? event.instructors.find((instructor) => instructor.primary === "Y")?.name : null),
+            additionalInfo: null,
+            clubCode: null,
+            clubEstimated: false
+          };
+          eventsToAdd.push(eventObj);
+        }
+        if (existingEventKeys.has(eventKey)) {
+          existingEventKeys.delete(eventKey);
+        }
+      }
+    }
+    for (const eventKey of existingEventKeys) {
+      const [id, building, roomcode, startRepeat, startTime] = eventKey.split('|');
+      eventsToRemove.push({ id, building, roomcode, startRepeat, startTime });
+    }
+    const connection = await pool.promise().getConnection();
+    try {
+      await connection.beginTransaction();
+      if (eventsToAdd.length > 0) {
+        const addValues = eventsToAdd.map(event => [
+          event.id, event.building, event.roomcode, event.isCourse, event.isRepeat,
+          event.startRepeat, event.endRepeat, event.repeatDays, event.startTime,
+          event.endTime, event.courseInfo, event.eventName, event.occupier,
+          event.additionalInfo, event.clubCode, event.clubEstimated
+        ]);
+        await connection.execute('INSERT INTO event (id, building, roomcode, isCourse, isRepeat, startRepeat, endRepeat, repeatDays, startTime, endTime, courseInfo, eventName, occupier, additionalInfo, clubCode, clubEstimated) VALUES ' + addValues.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', '), addValues.flat());
+      }
+      if (eventsToRemove.length > 0) {
+        const removeValues = eventsToRemove.map(event => [event.id, event.building, event.roomcode, event.startRepeat, event.startTime]);
+        await connection.execute('DELETE FROM event WHERE ' + removeValues.map(() => '(id = ? AND building = ? AND roomcode = ? AND startRepeat = ? AND startTime = ?)').join(' OR '), removeValues.flat());
+      }
+      await connection.commit();
+      return { s: true, eventsAdded: eventsToAdd.length, eventsRemoved: eventsToRemove.length };
+    }
+    catch (error) {
+      await connection.rollback();
+      throw error;
+    }
+    finally {
+      await connection.release();
+    }
+  }
+  catch (error) {
+    console.error('Error fetching events from database:', error.message);
+    return { s: false, e: error.message, details: error.stack };
+  }
+}
+module.exports.fetchEvents = fetchEvents;
 async function getAllRooms() {
   const [rows] = await pool.promise().execute('SELECT room.*, building.name AS building_name FROM room, building WHERE room.building = building.building');
   return rows;
 }
 module.exports.getAllRooms = getAllRooms;
+async function getAllEvents() {
+  const [rows] = await pool.promise().execute('SELECT * FROM event');
+  return rows;
+}
+module.exports.getAllEvents = getAllEvents;

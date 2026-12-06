@@ -114,8 +114,14 @@ const server = http.createServer(async function (req, res) {
         else if (directory[0] === "dbtest") {
             returnResponse(200, {}, JSON.stringify(await database.getAllRooms(), null, 2));
         }
+        else if (directory[0] === "allevents") {
+            returnResponse(200, {}, JSON.stringify(await database.getAllEvents(), null, 2));
+        }
         else if (directory[0] === "update") {
             returnResponse(200, {}, await database.fetchRooms());
+        }
+        else if (directory[0] === "updateevents") {
+            returnResponse(200, {}, await database.fetchEvents());
         }
         else if (directory[0] === "login") {
             returnResponse(200, {}, { e: "Login endpoint" });

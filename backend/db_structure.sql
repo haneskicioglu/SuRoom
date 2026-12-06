@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS `event` (
 	`isRepeat` BOOLEAN NOT NULL DEFAULT FALSE,
 	`startRepeat` DATE,
 	`endRepeat` DATE,
+	`repeatDays` VARCHAR(7),
 	`startTime` TIME NOT NULL,
 	`endTime` TIME NOT NULL,
 	`courseInfo` JSON,
@@ -172,3 +173,6 @@ ALTER TABLE `session`
 ADD CONSTRAINT `fk_session_user`
 FOREIGN KEY (`user`) REFERENCES `user` (`email`)
 ON UPDATE CASCADE ON DELETE CASCADE;
+
+GRANT ALL PRIVILEGES ON suroom_db.* TO 'server'@'localhost';
+FLUSH PRIVILEGES;
