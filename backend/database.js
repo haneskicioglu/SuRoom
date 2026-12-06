@@ -230,6 +230,19 @@ async function fetchEvents() {
       for (const event of events) {
         const eventKey = `${event.crn}|${room.building}|${room.code}|${event.start_date}|${event.begin_time}:00`;
         if (!existingEventKeys.has(eventKey)) {
+          if (event.contact_name === null) {
+            let instructors = event.instructors || [];
+            const primaryInstructor = instructors.find(instructor => instructor.primary === "Y");
+            if (primaryInstructor) {
+              event.contact_name = primaryInstructor.name;
+            }
+            else if (instructors.length > 0) {
+              event.contact_name = instructors[0].name;
+            }
+            else {
+              event.contact_name = "Unknown Instructor";
+            }
+          }
           const eventObj = {
             id: event.crn,
             building: room.building,
@@ -247,7 +260,7 @@ async function fetchEvents() {
               instructors: event.instructors
             }) : null,
             eventName: event.type === "course" ? event.course_code + " - " + event.course_title : event.event_name,
-            occupier: event.contact_name ? event.contact_name : (event.type === "course" ? event.instructors.find((instructor) => instructor.primary === "Y")?.name : null),
+            occupier: event.contact_name,
             additionalInfo: null,
             clubCode: null,
             clubEstimated: false
