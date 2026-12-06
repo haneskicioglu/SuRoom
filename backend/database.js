@@ -433,6 +433,27 @@ async function searchRooms(building, capacity) {
   return resultRows;
 }
 module.exports.searchRooms = searchRooms;
+async function getRoom(building, code) {
+  try {
+    const [rows] = await pool.promise().execute('SELECT * FROM room WHERE building = ? AND code = ?', [building, code]);
+    if (rows.length === 0) {
+      return null;
+    }
+    const room = rows[0];
+    if (typeof room.attributes === "string") {
+      const attributes = room.attributes.trim();
+      room.attributes = attributes ? attributes.split(",").map(f => f.trim()) : [];
+    } else if (room.attributes == null) {
+      room.attributes = [];
+    }
+    return room;
+  }
+  catch (error) {
+    console.error("DATABASE > Error fetching room:", error);
+    throw error;
+  }
+}
+module.exports.getRoom = getRoom;
 function getCurrentEvents(rooms, events) {
   const today = new Date();
   for (const event of events) {

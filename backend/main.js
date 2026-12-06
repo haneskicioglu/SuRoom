@@ -130,7 +130,26 @@ const server = http.createServer(async function (req, res) {
             returnResponse(200, {}, roomIdsWithEvents);
         }
         else if (directory[0] === "room") {
-            // Parameters: room ID.
+            if (directory.length < 1) returnResponse(400, {}, { e: "Missing building code!" });
+            else if (directory.length < 2) returnResponse(400, {}, { e: "Missing room code!" });
+            else {
+                const rooms = await database.searchRooms(directory[0], undefined);
+                if (rooms.length === 0) returnResponse(404, {}, { e: "Room not found!" });
+                else {
+                    const room = rooms[0];
+                    const today = new Date();
+                    const thisDate = today.toISOString().split("T")[0];
+                    const events = await database.searchEvents(directory[0], directory[1], thisDate, thisDate);
+                    const roomWithEvent = database.getCurrentEvents([room], events);
+                    if (roomWithEvent.length === 0) returnResponse(404, {}, { e: "Room not found!" });
+                    else {
+                        const roomData = roomWithEvent[0];
+                        roomData.schedule = events;
+                        returnResponse(200, {}, roomData);
+                    }
+                   
+                }
+            }
         }
         else if (directory[0] === "dbtest") {
             returnResponse(200, {}, JSON.stringify(await database.getAllRooms(), null, 2));
