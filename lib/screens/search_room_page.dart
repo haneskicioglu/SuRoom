@@ -200,14 +200,14 @@ class _SearchPageContentState extends State<_SearchPageContent> {
     } else if (room.availability == 'RESERVED') {
       if (room.currentEvent != null) {
         final event = room.currentEvent!;
-        response = '${event.eventName} ongoing';
+        response = '${event['eventName']} is ongoing';
       } else {
         response = 'Reserved';
       }
     } else if (room.availability == 'CLAIMED') {
       return 'Claimed';
     }
-    if (room.until != null && room.until == '') {
+    if (room.until != null && room.until != '') {
       response += ' until ${room.until}';
     }
     return response;
