@@ -424,3 +424,46 @@ async function searchRooms(building, capacity) {
   return rows;
 }
 module.exports.searchRooms = searchRooms;
+async function getCurrentEvents(rooms, events) {
+  const today = new Date();
+  for (const event of events) {
+    const startDate = new Date(event.startRepeat);
+    const endDate = new Date(event.endRepeat);
+    if (today >= startDate && today <= endDate) {
+      const dayCode = ['U', 'M', 'T', 'W', 'R', 'F', 'S'][today.getDay()];
+      if (event.repeatDays.includes(dayCode)) {
+        const startTimeParts = event.startTime.split(':').map(Number);
+        const endTimeParts = event.endTime.split(':').map(Number);
+        const startTime = new Date(today.getFullYear(), today.getMonth(), today.getDate(), startTimeParts[0], startTimeParts[1], startTimeParts[2]);
+        const endTime = new Date(today.getFullYear(), today.getMonth(), today.getDate(), endTimeParts[0], endTimeParts[1], endTimeParts[2]);
+        if (today >= startTime && today <= endTime) {
+          event.currentlyHappening = true;
+          event.until = endTime.toISOString().split('T')[1].substring(0, 5);
+        }
+      }
+    }
+  }
+  for (const event of events) {
+    if (!event.currentlyHappening) {
+      const startDate = new Date(event.startRepeat);
+      const endDate = new Date(event.endRepeat);
+      if (today < startDate) {
+        event.currentlyHappening = false;
+        event.until = startDate.toISOString().split('T')[1].substring(0, 5);
+      } else if (today > endDate) {
+        event.currentlyHappening = false;
+        event.until = null;
+      }
+    }
+  }
+  for (const event of events) {
+    for (const room of rooms) {
+      if (room.building === event.building && room.code === event.roomcode) {
+        room.availability = (event.currentlyHappening ? "RESERVED" : "AVAILABLE");
+        room.until = event.until;
+      }
+    }
+  }
+  return rooms;
+}
+module.exports.getCurrentEvents = getCurrentEvents;
