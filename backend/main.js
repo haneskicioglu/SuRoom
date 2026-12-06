@@ -117,7 +117,16 @@ const server = http.createServer(async function (req, res) {
             const today = new Date();
             const thisDate = today.toISOString().split("T")[0];
             const events = await database.searchEvents(query?.building, undefined, thisDate, thisDate);
-            const roomIdsWithEvents = await database.getCurrentEvents(room, events);
+            const roomIdsWithEvents = database.getCurrentEvents(room, events).map(r => {
+                if (r.currentEvent) {
+                    r.currentEvent = {
+                        eventName: r.currentEvent.eventName,
+                        occupier: r.currentEvent.occupier,
+                        isCourse: r.currentEvent.isCourse
+                    };
+                }
+                return r;
+            });
             returnResponse(200, {}, roomIdsWithEvents);
         }
         else if (directory[0] === "room") {

@@ -433,7 +433,7 @@ async function searchRooms(building, capacity) {
   return resultRows;
 }
 module.exports.searchRooms = searchRooms;
-async function getCurrentEvents(rooms, events) {
+function getCurrentEvents(rooms, events) {
   const today = new Date();
   for (const event of events) {
     const startDate = new Date(event.startRepeat);
