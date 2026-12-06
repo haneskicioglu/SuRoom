@@ -114,8 +114,7 @@ const server = http.createServer(async function (req, res) {
         }
         else if (directory[0] === "search") {
             const room = await database.searchRooms(query?.building, query?.capacity)
-            const today = new Date();
-            const thisDate = today.toISOString().split("T")[0];
+            const thisDate = new Intl.DateTimeFormat("en-CA", {timeZone: "Europe/Istanbul"}).format(new Date());
             const events = await database.searchEvents(query?.building, undefined, thisDate, thisDate);
             const roomIdsWithEvents = database.getCurrentEvents(room, events).map(r => {
                 if (r.currentEvent) {
@@ -136,8 +135,7 @@ const server = http.createServer(async function (req, res) {
                 const room = await database.getRoom(directory[1], directory[2]);
                 if (room === null) returnResponse(404, {}, { e: "Room not found!" });
                 else {
-                    const today = new Date();
-                    const thisDate = today.toISOString().split("T")[0];
+                    const thisDate = new Intl.DateTimeFormat("en-CA", {timeZone: "Europe/Istanbul"}).format(new Date());
                     
                     const events = await database.searchEvents(directory[1], directory[2], thisDate, thisDate);
                     const roomWithEvent = database.getCurrentEvents([room], events);
