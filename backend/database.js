@@ -30,7 +30,7 @@ async function fetchSUIS(endpoint) {
   });
   return response.json();
 }
-async function getRooms() {
+async function fetchRooms() {
   try {
     const rooms = await fetchSUIS("prod/sis_api.room_service.api_get_rooms");
     if (rooms.status == "0" || !Array.isArray(rooms)) throw new Error("Failed to fetch rooms from SUIS API");
@@ -199,4 +199,9 @@ async function getRooms() {
     return { s: false, e: error.message, details: error.stack };
   }
 }
-module.exports.getRooms = getRooms;
+module.exports.fetchRooms = fetchRooms;
+async function getAllRooms() {
+  const [rows] = await pool.promise().execute('SELECT room.*, building.name AS building_name FROM room, building WHERE room.building = building.building');
+  return rows;
+}
+module.exports.getAllRooms = getAllRooms;
