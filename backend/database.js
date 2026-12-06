@@ -68,7 +68,7 @@ async function getRooms() {
       }
     }
     for (const room of rooms) {
-      const hardcodedRoom = hardcodedRooms.find(hr => hr.building === room.building_code && hr.code === room.code);
+      const hardcodedRoom = hardcodedRooms.find(hr => hr.building === room.building_code && hr.code === room.room_code);
       if (hardcodedRoom) {
         if (hardcodedRoom.description) room.room_desc = hardcodedRoom.description;
         if (hardcodedRoom.aliases) room.aliases = hardcodedRoom.aliases;
@@ -80,8 +80,8 @@ async function getRooms() {
     const toRemove = [];
     const alreadyExisting = [];
     for (const room of rooms) {
-      const key = `${room.building_code}|${room.code}`;
-      const existsInDB = roomRows.some(r => r.building === room.building_code && r.code === room.code);
+      const key = `${room.building_code}|${room.room_code}`;
+      const existsInDB = roomRows.some(r => r.building === room.building_code && r.code === room.room_code);
       if (!existsInDB) {
         toAdd.push(key);
       } else {
@@ -123,17 +123,16 @@ async function getRooms() {
         const addValues = toAdd.map(key => {
           const [building, code] = key.split('|');
           const room = rooms.find(
-            r => String(r.building_code) === building && String(r.code) === code
+            r => String(r.building_code) === building && String(r.room_code) === code
           );
           if (!room) throw new Error(`Could not find API room for ${key}`);
           return [
-            room.building_code, room.code, room.room_desc ?? null,
+            room.building_code, room.room_code, room.room_desc ?? null,
             room.category ?? null, room.capacity ?? null, room.efficiency ?? null,
             room.attributes ? room.attributes.join(',') : null,
             room.aliases ? (Array.isArray(room.aliases) ? room.aliases.join(',') : room.aliases) : null
           ];
         });
-        throw new Error(JSON.stringify(addValues));
         await connection.execute('INSERT INTO room (building, code, description, category, capacity, efficiency, attributes, aliases) VALUES ' + addValues.map(() => '(?, ?, ?, ?, ?, ?, ?, ?)').join(', '), addValues.flat());
       }
       if (toRemove.length > 0) {
