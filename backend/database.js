@@ -423,3 +423,4 @@ async function searchRooms(building, capacity) {
   const [rows] = await pool.promise().execute(query, params);
   return rows;
 }
+module.exports.searchRooms = searchRooms;
