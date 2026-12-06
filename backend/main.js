@@ -84,7 +84,8 @@ const server = http.createServer(async function (req, res) {
         function returnResponse(statusCode = 200, headers = {}, data) {
             headers["Content-Type"] = "application/json";
             res.writeHead(statusCode, headers);
-            res.end(JSON.stringify(data));
+            if (typeof data === "object") data = JSON.stringify(data);
+            res.end(data);
         }
         if (directory[0] === "githubcommited") {
             if (!config.github || !config.github.webhookSecret) returnResponse(500, {}, { e: "GitHub webhook secret not configured. Please set the webhookSecret in config.json." });
