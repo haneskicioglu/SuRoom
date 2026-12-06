@@ -133,8 +133,8 @@ const server = http.createServer(async function (req, res) {
             if (directory.length < 1) returnResponse(400, {}, { e: "Missing building code!" });
             else if (directory.length < 2) returnResponse(400, {}, { e: "Missing room code!" });
             else {
-                const rooms = await database.searchRooms(directory[0], undefined);
-                if (rooms.length === 0) returnResponse(404, {}, { e: "Room not found!" });
+                const rooms = await database.getRoom(directory[0], directory[1]);
+                if (rooms === null) returnResponse(404, {}, { e: "Room not found!" });
                 else {
                     const room = rooms[0];
                     const today = new Date();
