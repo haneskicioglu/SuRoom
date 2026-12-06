@@ -464,6 +464,12 @@ async function getCurrentEvents(rooms, events) {
       }
     }
   }
+  for (const room of rooms) {
+    if (!room.hasOwnProperty('availability')) {
+      room.availability = "AVAILABLE";
+      room.until = null;
+    }
+  }
   return rooms;
 }
 module.exports.getCurrentEvents = getCurrentEvents;
