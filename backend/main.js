@@ -1,6 +1,5 @@
 const path = require('path');
 const http = require('http');
-const database = require('./database');
 const fs = require('fs');
 const fetch = require('node-fetch');
 const { exec, spawn } = require('child_process');
@@ -11,6 +10,7 @@ if (!fs.existsSync("./config.json")) {
     }
     fs.copyFileSync("../../config.json", "./config.json");
 }
+const database = require('./database');
 const config = JSON.parse(fs.readFileSync("./config.json", "utf-8"));
 const crypto = require('crypto');
 const uploadEndpoints = [];
