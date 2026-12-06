@@ -122,10 +122,17 @@ async function getRooms() {
       if (toAdd.length > 0) {
         const addValues = toAdd.map(key => {
           const [building, code] = key.split('|');
-          const room = rooms.find(r => r.building_code === building && r.code === code);
-          if (!room) return null;
-          return [room.building_code, room.code, room.room_desc, room.category, room.capacity, room.efficiency, room.attributes ? room.attributes.join(',') : null, room.aliases ? room.aliases.join(',') : null];
-        }).filter(v => v !== null);
+          const room = rooms.find(
+            r => String(r.building_code) === building && String(r.code) === code
+          );
+          if (!room) throw new Error(`Could not find API room for ${key}`);
+          return [
+            room.building_code, room.code, room.room_desc, room.category,
+            room.capacity, room.efficiency,
+            room.attributes ? room.attributes.join(',') : null,
+            room.aliases ? (Array.isArray(room.aliases) ? room.aliases.join(',') : room.aliases) : null
+          ];
+        });
         await connection.execute('INSERT INTO room (building, code, description, category, capacity, efficiency, attributes, aliases) VALUES ' + addValues.map(() => '(?, ?, ?, ?, ?, ?, ?, ?)').join(', '), addValues.flat());
       }
       if (toRemove.length > 0) {
