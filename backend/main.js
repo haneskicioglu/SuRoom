@@ -129,24 +129,35 @@ const server = http.createServer(async function (req, res) {
             returnResponse(200, {}, roomIdsWithEvents);
         }
         else if (directory[0] === "room") {
-            if (directory.length < 1) returnResponse(400, {}, { e: "Missing building code!" });
-            else if (directory.length < 2) returnResponse(400, {}, { e: "Missing room code!" });
+            if (directory.length < 2) returnResponse(400, {}, { e: "Missing building code!" });
+            else if (directory.length < 3) returnResponse(400, {}, { e: "Missing room code!" });
             else {
                 const room = await database.getRoom(directory[1], directory[2]);
                 if (room === null) returnResponse(404, {}, { e: "Room not found!" });
                 else {
                     const thisDate = new Intl.DateTimeFormat("en-CA", {timeZone: "Europe/Istanbul"}).format(new Date());
-                    
                     const events = await database.searchEvents(directory[1], directory[2], thisDate, thisDate);
                     const roomWithEvent = database.getCurrentEvents([room], events);
+                    console.log(roomWithEvent);
                     if (roomWithEvent.length === 0) returnResponse(404, {}, { e: "Schedule not found!" });
                     else {
                         const roomData = roomWithEvent[0];
                         roomData.schedule = events;
-                        returnResponse(200, {"x-thisdate": thisDate}, roomData);
+                        returnResponse(200, {}, roomData);
                     }
                    
                 }
+            }
+        }
+        else if (directory[0] === "schedule") {
+            if (directory.length < 2) returnResponse(400, {}, { e: "Missing building code!" });
+            else if (directory.length < 3) returnResponse(400, {}, { e: "Missing room code!" });
+            else {
+                const date = (directory.length < 4) ? new Intl.DateTimeFormat("en-CA", {timeZone: "Europe/Istanbul"}).format(new Date()) : directory[3];
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) returnResponse(400, {}, { e: "Invalid date format! Please use YYYY-MM-DD." });
+                const events = await database.searchEvents(directory[1], directory[2], date, date);
+                if (events.length === 0) returnResponse(404, {}, { e: "Schedule not found!" });
+                else returnResponse(200, {}, events);
             }
         }
         else if (directory[0] === "dbtest") {
@@ -162,7 +173,7 @@ const server = http.createServer(async function (req, res) {
             returnResponse(200, {}, await database.fetchEvents());
         }
         else if (directory[0] === "searchevents") {
-            returnResponse(200, {"x-query-object": JSON.stringify(query)}, await database.searchEvents(query?.building, query?.room, query?.startDate, query?.endDate));
+            returnResponse(200, {}, await database.searchEvents(query?.building, query?.room, query?.startDate, query?.endDate));
         }
         else if (directory[0] === "login") {
             returnResponse(200, {}, { e: "Login endpoint" });
