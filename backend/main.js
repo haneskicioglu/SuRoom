@@ -1,5 +1,6 @@
 const path = require('path');
 const http = require('http');
+const database = require('./database');
 const fs = require('fs');
 const fetch = require('node-fetch');
 const { exec, spawn } = require('child_process');
@@ -26,17 +27,6 @@ function execute(command, options = {}) {
 (async () => {
     currentVersion = (await execute("git rev-parse origin/main", { cwd: path.resolve(__dirname, "../") })).stdout.trim();
 })();
-
-async function fetchSUIS(endpoint) {
-    const response = await fetch(`https://suis.sabanciuniv.edu/${endpoint}`, {
-        method: "GET",
-        headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Basic ${Buffer.from(`${config.suis.user}:${config.suis.pass}`).toString("base64")}`
-        }
-    });
-    return response.json();
-}
 
 const server = http.createServer(async function (req, res) {
     try {
@@ -117,12 +107,11 @@ const server = http.createServer(async function (req, res) {
         else if (directory[0] === "search") {
             // Parameters: query, building, room type, capacity, facilities, availability.
         }
-        else if (directory[0] === "getallrooms") {
-            const rooms = await fetchSUIS("prod/sis_api.room_service.api_get_rooms");
-            returnResponse(200, {}, rooms);
-        }
         else if (directory[0] === "room") {
             // Parameters: room ID.
+        }
+        else if (directory[0] === "dbtest") {
+            returnResponse(200, {}, await database.getRooms());
         }
         else if (directory[0] === "login") {
             returnResponse(200, {}, { e: "Login endpoint" });
