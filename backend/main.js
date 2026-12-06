@@ -82,7 +82,7 @@ const server = http.createServer(async function (req, res) {
             });
         }).catch(err => ({ exists: false, json: false, data: null, err: err }));
         function returnResponse(statusCode = 200, headers = {}, data) {
-            if (res.headersSent) {
+            if (!res.headersSent) {
                 headers["Content-Type"] = "application/json; charset=utf-8";
                 res.writeHead(statusCode, headers);
             }
