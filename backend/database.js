@@ -457,10 +457,10 @@ async function getCurrentEvents(rooms, events) {
     }
   }
   for (const event of events) {
-    for (const room of rooms) {
-      if (room.building === event.building && room.code === event.roomcode) {
-        room.availability = (event.currentlyHappening ? "RESERVED" : "AVAILABLE");
-        room.until = event.until;
+    for (let i = 0; i < rooms.length; i++) {
+      if (rooms[i].building === event.building && rooms[i].code === event.roomcode) {
+        rooms[i].availability = (event.currentlyHappening ? "RESERVED" : "AVAILABLE");
+        rooms[i].until = event.until;
       }
     }
   }
