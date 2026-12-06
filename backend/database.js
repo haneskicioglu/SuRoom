@@ -346,3 +346,23 @@ async function getAllEvents() {
   return rows;
 }
 module.exports.getAllEvents = getAllEvents;
+async function searchEvents(building, roomcode, startDate, endDate) {
+  const query = 'SELECT * FROM event WHERE building = ? AND roomcode = ? AND startRepeat >= ? AND endRepeat <= ?';
+  const dayCodes = [];
+  const start = new Date(startDate);
+  const end = new Date(endDate);
+  for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+    const day = d.getDay();
+    if (day === 0) dayCodes.push('U');
+    else if (day === 1) dayCodes.push('M');
+    else if (day === 2) dayCodes.push('T');
+    else if (day === 3) dayCodes.push('W');
+    else if (day === 4) dayCodes.push('R');
+    else if (day === 5) dayCodes.push('F');
+    else if (day === 6) dayCodes.push('S');
+  }
+  query += ' AND (' + dayCodes.map(dc => `repeatDays LIKE '%${dc}%'`).join(' OR ') + ')';
+  const [rows] = await pool.promise().execute(query, [building, roomcode, startDate, endDate]);
+  return rows;
+}
+module.exports.searchEvents = searchEvents;

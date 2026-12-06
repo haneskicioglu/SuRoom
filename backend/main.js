@@ -130,6 +130,10 @@ const server = http.createServer(async function (req, res) {
         else if (directory[0] === "updateevents") {
             returnResponse(200, {}, await database.fetchEvents());
         }
+        else if (directory[0] === "searchevents") {
+            returnHeaderOnly(200, {"x-query-object": JSON.stringify(query)});
+            returnResponse(200, {}, await database.searchEvents(query.building, query.room, query.startDate, query.endDate));
+        }
         else if (directory[0] === "login") {
             returnResponse(200, {}, { e: "Login endpoint" });
         }
