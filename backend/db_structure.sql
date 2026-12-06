@@ -93,7 +93,7 @@ CREATE TABLE IF NOT EXISTS `hardcodedRoom` (
 	`building` VARCHAR(255) NOT NULL,
 	`code` VARCHAR(255) NOT NULL,
 	`description` VARCHAR(255),
-	`attributes` JSON,
+	`attributes` TEXT(65535),
 	`aliases` TEXT(65535),
 	PRIMARY KEY(`building`, `code`)
 );
