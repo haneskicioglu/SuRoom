@@ -127,8 +127,8 @@ async function getRooms() {
           );
           if (!room) throw new Error(`Could not find API room for ${key}`);
           return [
-            room.building_code, room.code, room.room_desc, room.category,
-            room.capacity, room.efficiency,
+            room.building_code, room.code, room.room_desc ?? null,
+            room.category ?? null, room.capacity ?? null, room.efficiency ?? null,
             room.attributes ? room.attributes.join(',') : null,
             room.aliases ? (Array.isArray(room.aliases) ? room.aliases.join(',') : room.aliases) : null
           ];
