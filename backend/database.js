@@ -422,13 +422,11 @@ async function searchRooms(building, capacity) {
   const query = `SELECT * FROM room` + (conditions.length > 0 ? ' WHERE ' + conditions.join(' AND ') : '');
   const [rows] = await pool.promise().execute(query, params);
   const resultRows = rows.map(r => {
-    if (r.attributes) {
-      if (typeof r.attributes === "string" && r.attributes.trim().length === 0) {
-        r.attributes = [];
-      }
-      else {
-        r.attributes = r.attributes.split(",").map(f => f.trim());
-      }
+    if (typeof r.attributes === "string") {
+      const attributes = r.attributes.trim();
+      r.attributes = attributes ? attributes.split(",").map(f => f.trim()) : [];
+    } else if (r.attributes == null) {
+      r.attributes = [];
     }
     return r;
   });
