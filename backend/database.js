@@ -419,7 +419,7 @@ async function searchRooms(building, capacity) {
     conditions.push('capacity >= ?');
     params.push(capacity);
   }
-  const query = `SELECT * FROM room` + (conditions.length > 0 ? 'WHERE ' + conditions.join(' AND ') : '');
+  const query = `SELECT * FROM room` + (conditions.length > 0 ? ' WHERE ' + conditions.join(' AND ') : '');
   const [rows] = await pool.promise().execute(query, params);
   return rows;
 }
