@@ -141,7 +141,7 @@ const server = http.createServer(async function (req, res) {
                     const thisDate = today.toISOString().split("T")[0];
                     const events = await database.searchEvents(directory[0], directory[1], thisDate, thisDate);
                     const roomWithEvent = database.getCurrentEvents([room], events);
-                    if (roomWithEvent.length === 0) returnResponse(404, {}, { e: "Room not found!" });
+                    if (roomWithEvent.length === 0) returnResponse(404, {}, { e: "Schedule not found!" });
                     else {
                         const roomData = roomWithEvent[0];
                         roomData.schedule = events;
