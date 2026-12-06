@@ -2,7 +2,7 @@ const mysql = require('mysql2');
 const fs = require('fs');
 const path = require('path');
 const fetch = require('node-fetch');
-const configPath = path.join(__dirname, '../Backend/config.json');
+const configPath = path.join(__dirname, './config.json');
 const config = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
 
 let pool;

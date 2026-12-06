@@ -10,9 +10,9 @@ if (!fs.existsSync("./config.json")) {
     }
     fs.copyFileSync("../../config.json", "./config.json");
 }
-const database = require('./database');
 const config = JSON.parse(fs.readFileSync("./config.json", "utf-8"));
 const crypto = require('crypto');
+const database = require('./database');
 const uploadEndpoints = [];
 let currentVersion = null;
 
