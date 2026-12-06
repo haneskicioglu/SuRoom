@@ -220,11 +220,20 @@ async function fetchRooms() {
 module.exports.fetchRooms = fetchRooms;
 async function fetchEvents() {
   try {
+    const normalizeDate = value => String(value).slice(0, 10);
+
+    const normalizeTime = value => {
+      const [h, m, s = "00"] = String(value).trim().split(":");
+      return `${h.padStart(2, "0")}:${m.padStart(2, "0")}:${s.slice(0, 2).padStart(2, "0")}`;
+    };
+
+    const makeKey = ({ id, building, roomcode, startRepeat, startTime }) => `${id}|${building}|${roomcode}|${normalizeDate(startRepeat)}|${normalizeTime(startTime)}`;
+
     const [rooms] = await pool.promise().execute('SELECT building, code FROM room');
     const [existingEvents] = await pool.promise().execute("SELECT id, building, roomcode, DATE_FORMAT(startRepeat, '%Y-%m-%d') AS startRepeat, TIME_FORMAT(startTime, '%H:%i:%s') AS startTime FROM event;");
-    const existingEventKeys = new Set(existingEvents.map(event => `${event.id}|${event.building}|${event.roomcode}|${event.startRepeat}|${event.startTime}`));
+    const remainingExisting = new Set(existingEvents.map(makeKey));
+    const seenApiKeys = new Set();
     const eventsToAdd = [];
-    const eventsToRemove = [];
     for (const room of rooms) {
       const events = await fetchSUIS("prod/sis_api.room_schedule_service.api_get_room_schedule?p_building_code=" + room.building + "&p_room_code=" + room.code);
       if (events.status == "0" || !Array.isArray(events)) {
@@ -233,7 +242,16 @@ async function fetchEvents() {
       };
       console.log(`Fetched ${events.length} events for room ${room.building} ${room.code}`);
       for (const event of events) {
-        const eventKey = `${event.crn}|${room.building}|${room.code}|${event.start_date}|${event.begin_time}:00`;
+        const key = makeKey({
+          id: event.crn,
+          building: room.building,
+          roomcode: room.code,
+          startRepeat: event.start_date,
+          startTime: event.begin_time,
+        });
+        if (seenApiKeys.has(key)) continue;
+        seenApiKeys.add(key);
+        if (remainingExisting.delete(key)) continue;
         if (!existingEventKeys.has(eventKey)) {
           if (event.contact_name === null) {
             let instructors = event.instructors || [];
@@ -272,14 +290,12 @@ async function fetchEvents() {
           };
           eventsToAdd.push(eventObj);
         }
-        else {
-          console.log(`Event already exists: ${eventKey}`);
-        }
-        if (existingEventKeys.has(eventKey)) {
-          existingEventKeys.delete(eventKey);
-        }
       }
     }
+    const eventsToRemove = [...remainingExisting].map(key => {
+      const [id, building, roomcode, startRepeat, startTime] = key.split("|");
+      return { id, building, roomcode, startRepeat, startTime };
+    });
     for (const eventKey of existingEventKeys) {
       const [id, building, roomcode, startRepeat, startTime] = eventKey.split('|');
       eventsToRemove.push({ id, building, roomcode, startRepeat, startTime });
