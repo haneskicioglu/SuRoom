@@ -32,8 +32,8 @@ class _RoomScheduleScreenState extends State<RoomScheduleScreen> {
     if (room != null && _future == null) {
       _room = room;
       _future = ScheduleService.fetchSchedules(
-        buildingCode: room.building_code,
-        roomCode: room.room_code,
+        buildingCode: room.building,
+        roomCode: room.code,
       );
     }
   }
@@ -225,7 +225,7 @@ class _RoomScheduleScreenState extends State<RoomScheduleScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${room.building_code} ${room.room_code}',
+                            '${room.building} ${room.code}',
                             style: const TextStyle(
                               fontSize: 26,
                               fontWeight: FontWeight.w700,

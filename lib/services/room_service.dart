@@ -4,11 +4,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/room.dart';
 
 class RoomService {
-static const String _baseUrl = 'https://suis.sabanciuniv.edu/prod/sis_api.room_service.api_get_rooms';
-static const String _username = 'REDACTED';
-static const String _password = 'REDACTED';
+static const String _baseUrl = 'https://suroom.youcantdrop.com/search';
 
-static const _cacheTime = Duration(hours: 24);
+static const _cacheTime = Duration(seconds: 1);
 static const _prefsKey = 'rooms_cache';
 
 static (DateTime, List<Room>)? _memory;
@@ -37,9 +35,8 @@ return list;
 
 
 final url = Uri.parse(_baseUrl);
-final auth = base64Encode(utf8.encode('$_username:$_password'));
 final response =
-await http.get(url, headers: {'Authorization': 'Basic $auth'});
+await http.get(url);
 
 if (response.statusCode != 200) {
 throw Exception(

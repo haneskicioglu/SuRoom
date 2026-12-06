@@ -61,7 +61,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
     super.dispose();
   }
 
-  String roomName(Room r) => '${r.building_code} ${r.room_code}';
+  String roomName(Room r) => '${r.building} ${r.code}';
 
   Future<void> loadRooms() async {
     setState(() {
@@ -73,15 +73,14 @@ class _SearchPageContentState extends State<_SearchPageContent> {
       if (!mounted) return;
       setState(() {
         allRooms = rooms
-            .where((r) => !_excludedBuildings.contains(r.building_code))
+            .where((r) => !_excludedBuildings.contains(r.building))
             .toList();
         loading = false;
       });
-      loadSchedules(filteredRooms);
-    } catch (e) {
+    } catch (e,s) {
       if (!mounted) return;
       setState(() {
-        error = e.toString();
+        error = e.toString() + '\n' + s.toString();
         loading = false;
       });
     }
@@ -101,14 +100,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
     for (var i = 0; i < todo.length; i += batchSize) {
       final batch = todo.skip(i).take(batchSize).toList();
       final results = await Future.wait(batch.map((r) async {
-        try {
-          return await ScheduleService.fetchSchedules(
-            buildingCode: r.building_code,
-            roomCode: r.room_code,
-          );
-        } catch (e) {
-          return null;
-        }
+        return null;
       }));
       if (!mounted) return;
       setState(() {
@@ -121,7 +113,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
   }
 
   List<String> get buildingOptions {
-    final list = allRooms.map((r) => r.building_code).toSet().toList()..sort();
+    final list = allRooms.map((r) => r.building).toSet().toList()..sort();
     return ['Any building', ...list];
   }
 
@@ -149,7 +141,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
       final idMatch = plain(roomName(room)).contains(plain(searchQuery));
 
       final buildingMatch =
-          building == 'Any building' || room.building_code == building;
+          building == 'Any building' || room.building == building;
 
       final typeMatch =
           roomType == 'Any room type' || room.category == roomType;
@@ -202,31 +194,23 @@ class _SearchPageContentState extends State<_SearchPageContent> {
 
 
   String availabilityText(Room room) {
-    if (loadingSchedules.contains(roomName(room))) return 'Checking…';
-    final list = schedules[roomName(room)];
-    if (list == null) return 'Unknown';
-
-    final now = DateTime.now();
-    final nowMin = now.hour * 60 + now.minute;
-    final av = RoomAvailability.compute(list, now, nowMin, nowMin + 1);
-
-    if (av.isFree) {
-      return av.until != null ? 'Free until ${av.until}' : 'Free';
-    }
-    final s = av.current;
-    String kind = 'Event';
-    if (s != null && s.type == 'course') {
-      kind = 'Class';
-    } else if (s != null) {
-      final n = s.event_name.toLowerCase();
-      if (n.contains('exam') ||
-          n.contains('midterm') ||
-          n.contains('final') ||
-          n.contains('quiz')) {
-        kind = 'Exam';
+    String response = 'Unknown availability';
+    if (room.availability == 'AVAILABLE') {
+      response = 'Available';
+    } else if (room.availability == 'RESERVED') {
+      if (room.currentEvent != null) {
+        final event = room.currentEvent!;
+        response = '${event.eventName} ongoing';
+      } else {
+        response = 'Reserved';
       }
+    } else if (room.availability == 'CLAIMED') {
+      return 'Claimed';
     }
-    return 'Ongoing $kind until ${av.until}';
+    if (room.until != null && room.until == '') {
+      response += ' until ${room.until}';
+    }
+    return response;
   }
 
   Widget filterDropdown(
@@ -602,8 +586,8 @@ class _SearchPageContentState extends State<_SearchPageContent> {
                     padding: const EdgeInsets.all(30),
                     child: Column(
                       children: [
-                        const Text(
-                          'Rooms could not be loaded.',
+                        Text(
+                          'Rooms could not be loaded. Error: $error',
                           style: TextStyle(color: AppColors.grey),
                         ),
                         TextButton(

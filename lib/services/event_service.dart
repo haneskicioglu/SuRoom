@@ -77,7 +77,7 @@ class EventService {
     _firstError = null;
 
     final rooms = (await RoomService.fetchRooms())
-        .where((r) => !_excludedBuildings.contains(r.building_code))
+        .where((r) => !_excludedBuildings.contains(r.building))
         .toList();
 
     final now = DateTime.now();
@@ -91,8 +91,8 @@ class EventService {
       final results = await Future.wait(batch.map((r) async {
         try {
           final list = await ScheduleService.fetchSchedules(
-            buildingCode: r.building_code,
-            roomCode: r.room_code,
+            buildingCode: r.building,
+            roomCode: r.code,
           );
           _ok++;
           _total += list.length;
@@ -134,8 +134,8 @@ class EventService {
             date: startDay.isBefore(today) ? today : startDay,
             beginTime: s.begin_time,
             endTime: s.end_time,
-            buildingCode: room.building_code,
-            roomCode: room.room_code,
+            buildingCode: room.building,
+            roomCode: room.code,
             contactName: s.contact_name,
           ));
         }
