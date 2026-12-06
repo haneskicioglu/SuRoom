@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS `event` (
 	`isRepeat` BOOLEAN NOT NULL DEFAULT FALSE,
 	`startRepeat` DATE,
 	`endRepeat` DATE,
-	`repeatDays` VARCHAR(7),
+	`repeatDays` VARCHAR(255),
 	`startTime` TIME NOT NULL,
 	`endTime` TIME NOT NULL,
 	`courseInfo` JSON,
