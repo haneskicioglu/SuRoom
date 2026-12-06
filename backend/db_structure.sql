@@ -18,10 +18,10 @@ CREATE TABLE IF NOT EXISTS `room` (
 
 
 CREATE TABLE IF NOT EXISTS `building` (
-	`id` VARCHAR(255) NOT NULL,
+	`building` VARCHAR(255) NOT NULL,
 	`name` TEXT(65535),
 	`location` JSON,
-	PRIMARY KEY(`id`)
+	PRIMARY KEY(`building`)
 );
 
 
@@ -116,45 +116,59 @@ CREATE TABLE IF NOT EXISTS `session` (
 );
 
 
-ALTER TABLE `building`
-ADD FOREIGN KEY(`id`) REFERENCES `room`(`building`)
-ON UPDATE CASCADE ON DELETE SET NULL;
+ALTER TABLE `room`
+ADD CONSTRAINT `fk_room_building`
+FOREIGN KEY (`building`) REFERENCES `building` (`building`)
+ON UPDATE CASCADE ON DELETE NO ACTION;
+
 ALTER TABLE `event`
-ADD FOREIGN KEY(`building`) REFERENCES `room`(`building`)
+ADD CONSTRAINT `fk_event_room`
+FOREIGN KEY (`building`, `roomcode`)
+REFERENCES `room` (`building`, `code`)
+ON UPDATE CASCADE ON DELETE CASCADE,
+ADD CONSTRAINT `fk_event_club`
+FOREIGN KEY (`clubCode`) REFERENCES `clubs` (`code`)
 ON UPDATE CASCADE ON DELETE SET NULL;
-ALTER TABLE `event`
-ADD FOREIGN KEY(`roomcode`) REFERENCES `room`(`code`)
-ON UPDATE CASCADE ON DELETE SET NULL;
+
 ALTER TABLE `claim`
-ADD FOREIGN KEY(`building`) REFERENCES `room`(`building`)
+ADD CONSTRAINT `fk_claim_room`
+FOREIGN KEY (`building`, `room`)
+REFERENCES `room` (`building`, `code`)
+ON UPDATE CASCADE ON DELETE CASCADE,
+ADD CONSTRAINT `fk_claim_user`
+FOREIGN KEY (`user`) REFERENCES `user` (`email`)
 ON UPDATE CASCADE ON DELETE CASCADE;
-ALTER TABLE `claim`
-ADD FOREIGN KEY(`room`) REFERENCES `room`(`code`)
-ON UPDATE CASCADE ON DELETE CASCADE;
-ALTER TABLE `event`
-ADD FOREIGN KEY(`clubCode`) REFERENCES `clubs`(`code`)
-ON UPDATE CASCADE ON DELETE SET NULL;
+
 ALTER TABLE `club_memberships`
-ADD FOREIGN KEY(`club`) REFERENCES `clubs`(`code`)
+ADD CONSTRAINT `fk_membership_club`
+FOREIGN KEY (`club`) REFERENCES `clubs` (`code`)
+ON UPDATE CASCADE ON DELETE CASCADE,
+ADD CONSTRAINT `fk_membership_user`
+FOREIGN KEY (`email`) REFERENCES `user` (`email`)
 ON UPDATE CASCADE ON DELETE CASCADE;
-ALTER TABLE `club_memberships`
-ADD FOREIGN KEY(`email`) REFERENCES `user`(`email`)
-ON UPDATE CASCADE ON DELETE CASCADE;
+
 ALTER TABLE `user`
-ADD FOREIGN KEY(`preferredClub`) REFERENCES `clubs`(`code`)
+ADD CONSTRAINT `fk_user_preferred_club`
+FOREIGN KEY (`preferredClub`) REFERENCES `clubs` (`code`)
 ON UPDATE CASCADE ON DELETE SET NULL;
+
 ALTER TABLE `hardcodedBuilding`
-ADD FOREIGN KEY(`id`) REFERENCES `building`(`id`)
+ADD CONSTRAINT `fk_hardcoded_building`
+FOREIGN KEY (`id`) REFERENCES `building` (`building`)
 ON UPDATE CASCADE ON DELETE NO ACTION;
+
 ALTER TABLE `hardcodedRoom`
-ADD FOREIGN KEY(`building`) REFERENCES `room`(`building`)
+ADD CONSTRAINT `fk_hardcoded_room`
+FOREIGN KEY (`building`, `code`)
+REFERENCES `room` (`building`, `code`)
 ON UPDATE CASCADE ON DELETE NO ACTION;
-ALTER TABLE `hardcodedRoom`
-ADD FOREIGN KEY(`code`) REFERENCES `room`(`code`)
-ON UPDATE CASCADE ON DELETE NO ACTION;
+
 ALTER TABLE `hardcodedClub`
-ADD FOREIGN KEY(`code`) REFERENCES `clubs`(`code`)
+ADD CONSTRAINT `fk_hardcoded_club`
+FOREIGN KEY (`code`) REFERENCES `clubs` (`code`)
 ON UPDATE CASCADE ON DELETE NO ACTION;
+
 ALTER TABLE `session`
-ADD FOREIGN KEY(`user`) REFERENCES `user`(`email`)
+ADD CONSTRAINT `fk_session_user`
+FOREIGN KEY (`user`) REFERENCES `user` (`email`)
 ON UPDATE CASCADE ON DELETE CASCADE;

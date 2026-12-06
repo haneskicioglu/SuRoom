@@ -34,48 +34,48 @@ async function getRooms() {
   try {
     const rooms = await fetchSUIS("prod/sis_api.room_service.api_get_rooms");
     if (rooms.status == "0" || !Array.isArray(rooms)) throw new Error("Failed to fetch rooms from SUIS API");
-    const [hardcodedRooms] = await pool.execute('SELECT * FROM hardcodedRoom');
-    const [hardcodedBuildings] = await pool.execute('SELECT * FROM hardcodedBuilding');
+    if (rooms.length === 0) throw new Error("No rooms found in SUIS API response");
+    const [hardcodedRooms] = await pool.promise().execute('SELECT * FROM hardcodedRoom');
+    const [hardcodedBuildings] = await pool.promise().execute('SELECT * FROM hardcodedBuilding');
     const uniqueBuildings = new Set();
     for (const room of rooms) {
       if (!uniqueBuildings.has(room.building_code)) {
-        const hardcodedBuilding = hardcodedBuildings.find(hb => hb.building === room.building_code);
+        const hardcodedBuilding = hardcodedBuildings.find(hb => hb.id === room.building_code);
         if (hardcodedBuilding) {
           room.building_desc = hardcodedBuilding.name;
         }
-        uniqueBuildings.add({building: room.building_code, name: room.building_desc});
+        uniqueBuildings.add(room.building_code);
       }
     }
-    const [buildingRows] = await pool.execute('SELECT building, name FROM building');
+    const [buildingRows] = await pool.promise().execute('SELECT building, name FROM building');
     const buildingsToAdd = [];
     const buildingsToRemove = [];
     const budldingsToUpdate = [];
     for (const building of uniqueBuildings) {
-      const existsInDB = buildingRows.some(b => b.building === building.building);
-      if (!existsInDB) {
-        buildingsToAdd.push(building);
+      const dbBuilding = buildingRows.find(b => b.building === building);
+      if (!dbBuilding) {
+        buildingsToAdd.push({ building, name: rooms.find(r => r.building_code === building).building_desc || null });
       } else {
-        const dbBuilding = buildingRows.find(b => b.building === building.building);
-        if (dbBuilding.name !== building.name) {
-          budldingsToUpdate.push(building);
+        if (dbBuilding.name !== (rooms.find(r => r.building_code === building).building_desc || null)) {
+          budldingsToUpdate.push({ building, name: rooms.find(r => r.building_code === building).building_desc || null });
         }
       }
     }
     for (const dbBuilding of buildingRows) {
-      const existsInAPI = Array.from(uniqueBuildings).some(b => b.building === dbBuilding.building);
-      if (!existsInAPI) {
+      const existsInAPI = uniqueBuildings.has(dbBuilding.building);
+      if (!existsInAPI && !hardcodedBuildings.some(hb => hb.id === dbBuilding.building)) {
         buildingsToRemove.push(dbBuilding);
       }
     }
     for (const room of rooms) {
       const hardcodedRoom = hardcodedRooms.find(hr => hr.building === room.building_code && hr.code === room.code);
       if (hardcodedRoom) {
-        if (hardcodedRoom.description) room.description = hardcodedRoom.description;
+        if (hardcodedRoom.description) room.room_desc = hardcodedRoom.description;
         if (hardcodedRoom.aliases) room.aliases = hardcodedRoom.aliases;
-        if (hardcodedRoom.attributes) room.attributes = hardcodedRoom.attributes;
+        if (hardcodedRoom.attributes) room.attributes = hardcodedRoom.attributes.split(',').map(attr => attr.trim());
       }
     }
-    const [roomRows] = await pool.execute('SELECT building, code FROM room');
+    const [roomRows] = await pool.promise().execute('SELECT building, code FROM room');
     const toAdd = [];
     const toRemove = [];
     const alreadyExisting = [];
@@ -90,12 +90,12 @@ async function getRooms() {
     }
     for (const dbRoom of roomRows) {
       const key = `${dbRoom.building}|${dbRoom.code}`;
-      const existsInAPI = rooms.some(r => r.building === dbRoom.building && r.code === dbRoom.code);
-      if (!existsInAPI) {
+      const existsInAPI = rooms.some(r => r.building_code === dbRoom.building && r.code === dbRoom.code);
+      if (!existsInAPI && !hardcodedRooms.some(hr => hr.building === dbRoom.building && hr.code === dbRoom.code)) {
         toRemove.push(key);
       }
     }
-    const [roomDetails] = await pool.execute('SELECT * FROM room where building in (?) and code in (?)', [alreadyExisting.map(r => r.split('|')[0]), alreadyExisting.map(r => r.split('|')[1])]);
+    const [roomDetails] = await pool.promise().execute('SELECT * FROM room');
     const toUpdate = [];
     for (const room of roomDetails) {
       const remote = rooms.find(r => r.building_code === room.building && r.code === room.code);
@@ -111,12 +111,8 @@ async function getRooms() {
     try {
       await connection.beginTransaction();
       if (buildingsToAdd.length > 0) {
-        const addValues = buildingsToAdd.map(building => [building.building, building.name]);
-        await connection.execute('INSERT INTO building (building, name) VALUES ?', [addValues]);
-      }
-      if (buildingsToRemove.length > 0) {
-        const removeValues = buildingsToRemove.map(building => [building.building]);
-        await connection.execute('DELETE FROM building WHERE building = ?', [removeValues]);
+        const addValues = buildingsToAdd.map(building => [building.building,building.name]);
+        await connection.execute('INSERT INTO building (building, name) VALUES ' + addValues.map(() => '(?, ?)').join(', '), addValues.flat());
       }
       if (budldingsToUpdate.length > 0) {
         for (const building of budldingsToUpdate) {
@@ -127,16 +123,17 @@ async function getRooms() {
         const addValues = toAdd.map(key => {
           const [building, code] = key.split('|');
           const room = rooms.find(r => r.building_code === building && r.code === code);
-          return [room.building_code, room.code, room.room_desc, room.category, room.capacity, room.efficiency, room.attributes ? room.attributes.join(',') : null];
-        });
-        await connection.execute('INSERT INTO room (building, code, description, category, capacity, efficiency, attributes) VALUES ?', [addValues]);
+          if (!room) return null;
+          return [room.building_code, room.code, room.room_desc, room.category, room.capacity, room.efficiency, room.attributes ? room.attributes.join(',') : null, room.aliases ? room.aliases.join(',') : null];
+        }).filter(v => v !== null);
+        await connection.execute('INSERT INTO room (building, code, description, category, capacity, efficiency, attributes, aliases) VALUES ' + addValues.map(() => '(?, ?, ?, ?, ?, ?, ?, ?)').join(', '), addValues.flat());
       }
       if (toRemove.length > 0) {
         const removeValues = toRemove.map(key => {
           const [building, code] = key.split('|');
           return [building, code];
         });
-        await connection.execute('DELETE FROM room WHERE building = ? AND code = ?', [removeValues]);
+        await connection.execute('DELETE FROM room WHERE ' + removeValues.map(() => '(building = ? AND code = ?)').join(' OR '), removeValues.flat());
       }
       if (toUpdate.length > 0) {
         for (const key of toUpdate) {
@@ -174,6 +171,10 @@ async function getRooms() {
           }
           await connection.execute(`UPDATE room SET ${updatedFields.join(', ')} WHERE building = ? AND code = ?`, [...updatedValues, building, code]);
         }
+      }
+      if (buildingsToRemove.length > 0) {
+        const removeValues = buildingsToRemove.map(building => building.building);
+        await connection.execute('DELETE FROM building WHERE ' + removeValues.map(() => 'building = ?').join(' OR '), removeValues);
       }
       await connection.commit();
       return { s: true, buildingsAdded: buildingsToAdd.length, buildingsRemoved: buildingsToRemove.length, buildingsUpdated: budldingsToUpdate.length, roomsAdded: toAdd.length, roomsRemoved: toRemove.length, roomsUpdated: toUpdate.length };
