@@ -113,8 +113,10 @@ const server = http.createServer(async function (req, res) {
             returnResponse(200, {}, { version: currentVersion });
         }
         else if (directory[0] === "search") {
-            // Parameters: query, building, room type, capacity, facilities, availability.
-            const room = await database.searchRooms(query?.building, query?.capacity);
+            const room = await database.searchRooms(query?.building, query?.capacity).map(r => {
+                r.facilities = r.facilities.split(",").map(f => f.trim());
+                return r;
+            });
             const today = new Date();
             const thisDate = today.toISOString().split("T")[0];
             const events = await database.searchEvents(query?.building, undefined, thisDate, thisDate);
