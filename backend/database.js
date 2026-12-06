@@ -227,7 +227,7 @@ async function fetchEvents() {
     };
     const makeKey = ({ id, building, roomcode, startRepeat, startTime, repeatDays }) => `${id}|${building}|${roomcode}|${normalizeDate(startRepeat)}|${normalizeTime(startTime)}|${repeatDays}`;
     const [rooms] = await pool.promise().execute('SELECT building, code FROM room');
-    const [existingEvents] = await pool.promise().execute("SELECT id, building, roomcode, DATE_FORMAT(startRepeat, '%Y-%m-%d') AS startRepeat, TIME_FORMAT(startTime, '%H:%i:%s') AS startTime FROM event;");
+    const [existingEvents] = await pool.promise().execute("SELECT id, building, roomcode, DATE_FORMAT(startRepeat, '%Y-%m-%d') AS startRepeat, TIME_FORMAT(startTime, '%H:%i:%s') AS startTime, repeatDays FROM event;");
     const remainingExisting = new Set(existingEvents.map(makeKey));
     const seenApiKeys = new Set();
     const eventsToAdd = [];
