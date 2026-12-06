@@ -405,7 +405,19 @@ async function searchEvents(building, roomcode, startDate, endDate) {
     `SELECT * FROM event WHERE ${conditions.join(' AND ')}`,
     params
   );
-  return rows;
+  return rows.map(r => {
+    if (typeof r.courseInfo === "string") {
+      try {
+        r.courseInfo = JSON.parse(r.courseInfo);
+      } catch (error) {
+        r.courseInfo = null;
+      }
+    }
+    if (r.isCourse && r.courseInfo && r.courseInfo.instructors && Array.isArray(r.courseInfo.instructors)) {
+      r.courseInfo.instructors = r.courseInfo.instructors.map(i => i.name);
+    }
+    return r;
+  });
 }
 module.exports.searchEvents = searchEvents;
 async function searchRooms(building, capacity) {
@@ -421,7 +433,7 @@ async function searchRooms(building, capacity) {
   }
   const query = `SELECT * FROM room` + (conditions.length > 0 ? ' WHERE ' + conditions.join(' AND ') : '');
   const [rows] = await pool.promise().execute(query, params);
-  const resultRows = rows.map(r => {
+  return rows.map(r => {
     if (typeof r.attributes === "string") {
       const attributes = r.attributes.trim();
       r.attributes = attributes ? attributes.split(",").map(f => f.trim()) : [];
@@ -430,7 +442,6 @@ async function searchRooms(building, capacity) {
     }
     return r;
   });
-  return resultRows;
 }
 module.exports.searchRooms = searchRooms;
 async function getRoom(building, code) {
@@ -470,20 +481,21 @@ function getCurrentEvents(rooms, events) {
           event.currentlyHappening = true;
           event.until = event.endTime.slice(0, 5);
         }
+        else {
+          event.currentlyHappening = false;
+          if (today < startTime) {
+            event.until = event.startTime.slice(0, 5);
+          } else {
+            event.until = null;
+          }
+        }
       }
     }
   }
   for (const event of events) {
-    if (!event.currentlyHappening) {
-      const startDate = new Date(event.startRepeat);
-      const endDate = new Date(event.endRepeat);
-      if (today < startDate) {
-        event.currentlyHappening = false;
-        event.until = event.startTime.slice(0, 5);
-      } else if (today > endDate) {
-        event.currentlyHappening = false;
-        event.until = null;
-      }
+    if (event.currentlyHappening === undefined) {
+      event.currentlyHappening = false;
+      event.until = null;
     }
   }
   for (const event of events) {
@@ -491,7 +503,22 @@ function getCurrentEvents(rooms, events) {
       if (rooms[i].building === event.building && rooms[i].code === event.roomcode) {
         rooms[i].availability = (event.currentlyHappening ? "RESERVED" : "AVAILABLE");
         rooms[i].currentEvent = event.currentlyHappening ? event : null;
-        rooms[i].until = event.until;
+        if (event.until) {
+          if (rooms[i].until) {
+            const roomUntilTime = (() => {
+              const [hours, minutes] = rooms[i].until.split(':').map(x => parseInt(x));
+              return hours * 60 + minutes;
+            })();
+            const eventUntilTime = (() => {
+              const [hours, minutes] = event.until.split(':').map(x => parseInt(x));
+              return hours * 60 + minutes;
+            })();
+            if (eventUntilTime < roomUntilTime) {
+              rooms[i].until = event.until;
+            }
+          }
+          else rooms[i].until = event.until;
+        }
       }
     }
   }
