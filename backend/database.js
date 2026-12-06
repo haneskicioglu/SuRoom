@@ -28,7 +28,23 @@ async function fetchSUIS(endpoint) {
       "Authorization": `Basic ${Buffer.from(`${config.suis.user}:${config.suis.pass}`).toString("base64")}`
     }
   });
-  return response.json();
+  const text = await response.text();
+  // API returns invalid JSON for some fields, so we need to repair it before parsing
+  try {
+    return JSON.parse(text);
+  } catch (parseError) {
+    const repaired = text.replace(
+      /("contact_name"\s*:\s*)(?!")([\s\S]*?)(?=\s*,\s*"[^"]+"\s*:|\s*[}\]])/g,
+      (_, prefix, rawValue) => {
+        const value = rawValue.trim();
+        if (!value) throw parseError;
+        return `${prefix}${value === "null" ? "null" : JSON.stringify(value)}`;
+      }
+    );
+
+    if (repaired === text) throw parseError;
+    return JSON.parse(repaired);
+  }
 }
 async function fetchRooms() {
   try {
