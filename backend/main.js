@@ -133,13 +133,13 @@ const server = http.createServer(async function (req, res) {
             if (directory.length < 1) returnResponse(400, {}, { e: "Missing building code!" });
             else if (directory.length < 2) returnResponse(400, {}, { e: "Missing room code!" });
             else {
-                const rooms = await database.getRoom(directory[0], directory[1]);
+                const rooms = await database.getRoom(directory[1], directory[2]);
                 if (rooms === null) returnResponse(404, {}, { e: "Room not found!" });
                 else {
                     const room = rooms[0];
                     const today = new Date();
                     const thisDate = today.toISOString().split("T")[0];
-                    const events = await database.searchEvents(directory[0], directory[1], thisDate, thisDate);
+                    const events = await database.searchEvents(directory[1], directory[2], thisDate, thisDate);
                     const roomWithEvent = database.getCurrentEvents([room], events);
                     if (roomWithEvent.length === 0) returnResponse(404, {}, { e: "Schedule not found!" });
                     else {
