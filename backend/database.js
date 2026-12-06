@@ -28,7 +28,8 @@ async function fetchSUIS(endpoint) {
       "Authorization": `Basic ${Buffer.from(`${config.suis.user}:${config.suis.pass}`).toString("base64")}`
     }
   });
-  const text = await response.text();
+  const bytes = Buffer.from(await response.arrayBuffer());
+  const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   // API returns invalid JSON for some fields, so we need to repair it before parsing
   try {
     return JSON.parse(text);
