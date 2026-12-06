@@ -221,7 +221,7 @@ module.exports.fetchRooms = fetchRooms;
 async function fetchEvents() {
   try {
     const [rooms] = await pool.promise().execute('SELECT building, code FROM room');
-    const [existingEvents] = await pool.promise().execute('SELECT * FROM event');
+    const [existingEvents] = await pool.promise().execute("SELECT id, building, roomcode, DATE_FORMAT(startRepeat, '%Y-%m-%d') AS startRepeat, TIME_FORMAT(startTime, '%H:%i:%s') AS startTime FROM event;");
     const existingEventKeys = new Set(existingEvents.map(event => `${event.id}|${event.building}|${event.roomcode}|${event.startRepeat}|${event.startTime}`));
     const eventsToAdd = [];
     const eventsToRemove = [];
