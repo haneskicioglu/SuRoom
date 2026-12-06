@@ -225,7 +225,7 @@ async function fetchEvents() {
       const [h, m, s = "00"] = String(value).trim().split(":");
       return `${h.padStart(2, "0")}:${m.padStart(2, "0")}:${s.slice(0, 2).padStart(2, "0")}`;
     };
-    const makeKey = ({ id, building, roomcode, startRepeat, startTime }) => `${id}|${building}|${roomcode}|${normalizeDate(startRepeat)}|${normalizeTime(startTime)}`;
+    const makeKey = ({ id, building, roomcode, startRepeat, startTime, repeatDays }) => `${id}|${building}|${roomcode}|${normalizeDate(startRepeat)}|${normalizeTime(startTime)}|${repeatDays}`;
     const [rooms] = await pool.promise().execute('SELECT building, code FROM room');
     const [existingEvents] = await pool.promise().execute("SELECT id, building, roomcode, DATE_FORMAT(startRepeat, '%Y-%m-%d') AS startRepeat, TIME_FORMAT(startTime, '%H:%i:%s') AS startTime FROM event;");
     const remainingExisting = new Set(existingEvents.map(makeKey));
@@ -245,6 +245,7 @@ async function fetchEvents() {
           roomcode: room.code,
           startRepeat: event.start_date,
           startTime: event.begin_time,
+          repeatDays: event.day_code
         });
         if (seenApiKeys.has(key)) continue;
         seenApiKeys.add(key);
@@ -347,7 +348,7 @@ async function fetchEvents() {
       }
       await connection.commit();
       console.log("Done!");
-      return { s: true, eventsAdded: eventsToAdd, eventsRemoved: eventsToRemove };
+      return { s: true, eventsAdded: eventsToAdd.length, eventsRemoved: eventsToRemove.length };
     }
     catch (error) {
       await connection.rollback();
