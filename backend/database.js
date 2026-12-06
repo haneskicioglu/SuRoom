@@ -221,14 +221,11 @@ module.exports.fetchRooms = fetchRooms;
 async function fetchEvents() {
   try {
     const normalizeDate = value => String(value).slice(0, 10);
-
     const normalizeTime = value => {
       const [h, m, s = "00"] = String(value).trim().split(":");
       return `${h.padStart(2, "0")}:${m.padStart(2, "0")}:${s.slice(0, 2).padStart(2, "0")}`;
     };
-
     const makeKey = ({ id, building, roomcode, startRepeat, startTime }) => `${id}|${building}|${roomcode}|${normalizeDate(startRepeat)}|${normalizeTime(startTime)}`;
-
     const [rooms] = await pool.promise().execute('SELECT building, code FROM room');
     const [existingEvents] = await pool.promise().execute("SELECT id, building, roomcode, DATE_FORMAT(startRepeat, '%Y-%m-%d') AS startRepeat, TIME_FORMAT(startTime, '%H:%i:%s') AS startTime FROM event;");
     const remainingExisting = new Set(existingEvents.map(makeKey));
@@ -252,54 +249,48 @@ async function fetchEvents() {
         if (seenApiKeys.has(key)) continue;
         seenApiKeys.add(key);
         if (remainingExisting.delete(key)) continue;
-        if (!existingEventKeys.has(eventKey)) {
-          if (event.contact_name === null) {
-            let instructors = event.instructors || [];
-            const primaryInstructor = instructors.find(instructor => instructor.primary === "Y");
-            if (primaryInstructor) {
-              event.contact_name = primaryInstructor.name;
-            }
-            else if (instructors.length > 0) {
-              event.contact_name = instructors[0].name;
-            }
-            else {
-              event.contact_name = "Unknown Instructor";
-            }
+        if (event.contact_name === null) {
+          let instructors = event.instructors || [];
+          const primaryInstructor = instructors.find(instructor => instructor.primary === "Y");
+          if (primaryInstructor) {
+            event.contact_name = primaryInstructor.name;
           }
-          const eventObj = {
-            id: event.crn,
-            building: room.building,
-            roomcode: room.code,
-            isCourse: event.type === "course",
-            isRepeat: event.start_date !== event.end_date,
-            startRepeat: event.start_date,
-            endRepeat: event.end_date,
-            repeatDays: event.day_code,
-            startTime: event.begin_time + ":00",
-            endTime: event.end_time + ":00",
-            courseInfo: event.type === "course" ? JSON.stringify({
-              course: event.course_code,
-              title: event.course_title,
-              instructors: event.instructors
-            }) : null,
-            eventName: event.type === "course" ? event.course_code + " - " + event.course_title : event.event_name,
-            occupier: event.contact_name,
-            additionalInfo: null,
-            clubCode: null,
-            clubEstimated: false
-          };
-          eventsToAdd.push(eventObj);
+          else if (instructors.length > 0) {
+            event.contact_name = instructors[0].name;
+          }
+          else {
+            event.contact_name = "Unknown Instructor";
+          }
         }
+        const eventObj = {
+          id: event.crn,
+          building: room.building,
+          roomcode: room.code,
+          isCourse: event.type === "course",
+          isRepeat: event.start_date !== event.end_date,
+          startRepeat: event.start_date,
+          endRepeat: event.end_date,
+          repeatDays: event.day_code,
+          startTime: event.begin_time + ":00",
+          endTime: event.end_time + ":00",
+          courseInfo: event.type === "course" ? JSON.stringify({
+            course: event.course_code,
+            title: event.course_title,
+            instructors: event.instructors
+          }) : null,
+          eventName: event.type === "course" ? event.course_code + " - " + event.course_title : event.event_name,
+          occupier: event.contact_name,
+          additionalInfo: null,
+          clubCode: null,
+          clubEstimated: false
+        };
+        eventsToAdd.push(eventObj);
       }
     }
     const eventsToRemove = [...remainingExisting].map(key => {
       const [id, building, roomcode, startRepeat, startTime] = key.split("|");
       return { id, building, roomcode, startRepeat, startTime };
     });
-    for (const eventKey of existingEventKeys) {
-      const [id, building, roomcode, startRepeat, startTime] = eventKey.split('|');
-      eventsToRemove.push({ id, building, roomcode, startRepeat, startTime });
-    }
     const connection = await pool.promise().getConnection();
     try {
       await connection.beginTransaction();
