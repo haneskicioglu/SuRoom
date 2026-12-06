@@ -347,7 +347,7 @@ async function getAllEvents() {
 }
 module.exports.getAllEvents = getAllEvents;
 async function searchEvents(building, roomcode, startDate, endDate) {
-  const query = 'SELECT * FROM event WHERE building = ? AND roomcode = ? AND startRepeat >= ? AND endRepeat <= ?';
+  let query = 'SELECT * FROM event WHERE building = ? AND roomcode = ? AND startRepeat >= ? AND endRepeat <= ?';
   const dayCodes = [];
   const start = new Date(startDate);
   const end = new Date(endDate);
