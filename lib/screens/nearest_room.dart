@@ -69,7 +69,7 @@ class _FindRoomPageState extends State<FindRoomPage> {
       if (!mounted) return;
       setState(() {
         allRooms = rooms
-            .where((r) => !_excludedBuildings.contains(r.building_code))
+            .where((r) => !_excludedBuildings.contains(r.building))
             .toList();
         loading = false;
       });
@@ -84,7 +84,7 @@ class _FindRoomPageState extends State<FindRoomPage> {
   }
 
 
-  String roomName(Room r) => '${r.building_code} ${r.room_code}';
+  String roomName(Room r) => '${r.building} ${r.code}';
 
 
   Future<void> loadSchedules(List<Room> rooms) async {
@@ -103,8 +103,8 @@ class _FindRoomPageState extends State<FindRoomPage> {
       final results = await Future.wait(batch.map((r) async {
         try {
           return await ScheduleService.fetchSchedules(
-            buildingCode: r.building_code,
-            roomCode: r.room_code,
+            buildingCode: r.building,
+            roomCode: r.code,
           );
         } catch (e) {
           print('SCHEDULE HATA ${roomName(r)}: $e');
@@ -131,7 +131,7 @@ class _FindRoomPageState extends State<FindRoomPage> {
   }
 
   List<String> get buildingOptions {
-    final list = allRooms.map((r) => r.building_code).toSet().toList()..sort();
+    final list = allRooms.map((r) => r.building).toSet().toList()..sort();
     return ['Any building', ...list];
   }
 
@@ -146,7 +146,7 @@ class _FindRoomPageState extends State<FindRoomPage> {
   List<Room> get filteredRooms {
     final result = allRooms.where((room) {
       final buildingMatch = appliedBuilding == 'Any building' ||
-          room.building_desc == appliedBuilding;
+          room.building_name == appliedBuilding;
       final seatsMatch = room.capacity >= appliedSeats;
       final facilityMatch =
       room.attributes.toSet().containsAll(appliedFacilities);
@@ -605,7 +605,7 @@ class _FindRoomPageState extends State<FindRoomPage> {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                                 fontSize: 13, color: AppColors.dark)),
-                      Text('${room.building_desc} · ${room.capacity} seats',
+                      Text('${room.building_name} · ${room.capacity} seats',
                           style: const TextStyle(
                               fontSize: 13, color: AppColors.grey)),
                     ],

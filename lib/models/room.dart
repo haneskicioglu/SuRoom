@@ -1,55 +1,60 @@
-import 'schedule.dart';
-
 class Room {
-  final String building_code;
-  final String building_desc;
-  final String room_code;
-  final String room_desc;
+  final String building;
+  final String building_name;
+  final String code;
+  final String description;
   final String category;
   final int capacity;
   final double efficiency;
   final List<String> attributes;
-  final List<Schedule> schedule;
+  final String availability;
+  final String until;
+  final dynamic currentEvent;
 
   Room({
-    required this.building_code,
-    required this.building_desc,
-    required this.room_code,
-    required this.room_desc,
+    required this.building,
+    required this.building_name,
+    required this.code,
+    required this.description,
     required this.category,
     required this.capacity,
     required this.efficiency,
     required this.attributes,
-    required this.schedule,
+    required this.availability,
+    required this.until,
+    this.currentEvent,
   });
 
 
   factory Room.fromJson(Map<String, dynamic> json,
-      {List<Schedule> schedule = const []}) {
+      {List<String> aliases = const []}) {
     return Room(
-      building_code: json['building_code'] ?? '',
-      building_desc: json['building_desc'] ?? '',
-      room_code: json['room_code'] ?? '',
-      room_desc: json['room_desc'] ?? '',
+      building: json['building'] ?? '',
+      building_name: json['building_name'] ?? '',
+      code: json['code'] ?? '',
+      description: json['description'] ?? '',
       category: json['category'] ?? '',
       capacity: json['capacity'] ?? 0,
       efficiency: (json['efficiency'] ?? 0).toDouble(),
       attributes: List<String>.from(json['attributes'] ?? []),
-      schedule: schedule,
+      availability: json['availability'] ?? '',
+      until: json['until'] ?? '',
+      currentEvent: json['currentEvent'] ?? null
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
-      'building_code': building_code,
-      'building_desc': building_desc,
-      'room_code': room_code,
-      'room_desc': room_desc,
+      'building': building,
+      'code': code,
+      'description': description,
       'category': category,
       'capacity': capacity,
       'efficiency': efficiency,
       'attributes': attributes,
-      'schedule': schedule.map((s) => s.toJson()).toList(),
+      'availability': availability,
+      'until': until,
+      'currentEvent': currentEvent,
     };
   }
 }

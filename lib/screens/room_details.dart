@@ -8,7 +8,7 @@ import '../models/room_availability.dart';
 import '../models/schedule.dart';
 import '../services/schedule_service.dart';
 
-String _roomName(Room r) => '${r.building_code} ${r.room_code}';
+String _roomName(Room r) => '${r.building} ${r.code}';
 
 int _nowMinutes() {
   final n = DateTime.now();
@@ -203,10 +203,10 @@ class RoomDetails extends StatelessWidget {
       }
     }
 
-    final floor = _floorOf(room.room_code);
+    final floor = _floorOf(room.code);
     final locationText = floor == null
-        ? room.building_desc
-        : '${room.building_desc}\n${AllFloors.get(floor)}';
+        ? room.building_name
+        : '${room.building_name}\n${AllFloors.get(floor)}';
 
     return Scaffold(
       backgroundColor: AppColors.blue_background,
@@ -214,8 +214,8 @@ class RoomDetails extends StatelessWidget {
       body: FutureBuilder<List<Schedule>>(
 
         future: ScheduleService.fetchSchedules(
-          buildingCode: room.building_code,
-          roomCode: room.room_code,
+          buildingCode: room.building,
+          roomCode: room.code,
         ),
         builder: (context, snap) {
           final loading = snap.connectionState != ConnectionState.done;
