@@ -90,7 +90,7 @@ async function fetchRooms() {
     }
     for (const dbRoom of roomRows) {
       const key = `${dbRoom.building}|${dbRoom.code}`;
-      const existsInAPI = rooms.some(r => r.building_code === dbRoom.building && r.code === dbRoom.code);
+      const existsInAPI = rooms.some(r => r.building_code === dbRoom.building && r.room_code === dbRoom.code);
       if (!existsInAPI && !hardcodedRooms.some(hr => hr.building === dbRoom.building && hr.code === dbRoom.code)) {
         toRemove.push(key);
       }
@@ -98,7 +98,7 @@ async function fetchRooms() {
     const [roomDetails] = await pool.promise().execute('SELECT * FROM room');
     const toUpdate = [];
     for (const room of roomDetails) {
-      const remote = rooms.find(r => r.building_code === room.building && r.code === room.code);
+      const remote = rooms.find(r => r.building_code === room.building && r.room_code === room.code);
       if (remote) {
         const localAttributes = room.attributes ? room.attributes.split(',').map(attr => attr.trim()) : [];
         const remoteAttributes = remote.attributes || [];
@@ -146,7 +146,7 @@ async function fetchRooms() {
       if (toUpdate.length > 0) {
         for (const key of toUpdate) {
           const [building, code] = key.split('|');
-          const room = rooms.find(r => r.building_code === building && r.code === code);
+          const room = rooms.find(r => r.building_code === building && r.room_code === code);
           const local = roomDetails.find(r => r.building === building && r.code === code);
           if (!room || !local) {
             continue;
