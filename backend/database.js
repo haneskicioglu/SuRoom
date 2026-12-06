@@ -408,3 +408,18 @@ async function searchEvents(building, roomcode, startDate, endDate) {
   return rows;
 }
 module.exports.searchEvents = searchEvents;
+async function searchRooms(building, capacity) {
+  const conditions = [];
+  const params = [];
+  if (building && building.trim() !== "") {
+    conditions.push('building = ?');
+    params.push(building);
+  }
+  if (capacity && !isNaN(capacity)) {
+    conditions.push('capacity >= ?');
+    params.push(capacity);
+  }
+  const query = `SELECT * FROM room` + (conditions.length > 0 ? 'WHERE ' + conditions.join(' AND ') : '');
+  const [rows] = await pool.promise().execute(query, params);
+  return rows;
+}
