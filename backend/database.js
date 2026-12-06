@@ -340,7 +340,7 @@ async function fetchEvents() {
       }
       await connection.commit();
       console.log("Done!");
-      return { s: true, eventsAdded: eventsToAdd.length, eventsRemoved: eventsToRemove.length };
+      return { s: true, eventsAdded: eventsToAdd, eventsRemoved: eventsToRemove };
     }
     catch (error) {
       await connection.rollback();
