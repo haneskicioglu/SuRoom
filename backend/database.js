@@ -133,6 +133,7 @@ async function getRooms() {
             room.aliases ? (Array.isArray(room.aliases) ? room.aliases.join(',') : room.aliases) : null
           ];
         });
+        throw new Error(JSON.stringify(addValues));
         await connection.execute('INSERT INTO room (building, code, description, category, capacity, efficiency, attributes, aliases) VALUES ' + addValues.map(() => '(?, ?, ?, ?, ?, ?, ?, ?)').join(', '), addValues.flat());
       }
       if (toRemove.length > 0) {
