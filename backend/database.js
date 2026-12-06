@@ -130,10 +130,11 @@ async function fetchRooms() {
             room.building_code, room.room_code, room.room_desc ?? null,
             room.category ?? null, room.capacity ?? null, room.efficiency ?? null,
             room.attributes ? room.attributes.join(',') : null,
-            room.aliases ? (Array.isArray(room.aliases) ? room.aliases.join(',') : room.aliases) : null
+            room.aliases ? (Array.isArray(room.aliases) ? room.aliases.join(',') : room.aliases) : null,
+            "https://w6.sabanciuniv.edu/fens/virtual-tours/"+room.building_code.toLowerCase()+"/"+room.room_code
           ];
         });
-        await connection.execute('INSERT INTO room (building, code, description, category, capacity, efficiency, attributes, aliases) VALUES ' + addValues.map(() => '(?, ?, ?, ?, ?, ?, ?, ?)').join(', '), addValues.flat());
+        await connection.execute('INSERT INTO room (building, code, description, category, capacity, efficiency, attributes, aliases, tourURL) VALUES ' + addValues.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', '), addValues.flat());
       }
       if (toRemove.length > 0) {
         const removeValues = toRemove.map(key => {
