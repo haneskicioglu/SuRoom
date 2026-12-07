@@ -173,7 +173,7 @@ const server = http.createServer(async function (req, res) {
         //     returnResponse(200, {}, await database.fetchEvents());
         // }
         else if (directory[0] === "searchevents") {
-            returnResponse(200, {}, await database.searchEvents(query?.building, query?.room, query?.startDate, query?.endDate));
+            returnResponse(200, {}, await database.searchEvents(query?.building, query?.room, query?.startDate, query?.endDate, query?.isClubEvent));
         }
         // else if (directory[0] === "login") {
         //     returnResponse(200, {}, { e: "Login endpoint" });
