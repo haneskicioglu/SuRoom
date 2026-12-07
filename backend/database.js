@@ -219,6 +219,46 @@ async function fetchRooms() {
   }
 }
 module.exports.fetchRooms = fetchRooms;
+async function findOccupierMembers(occupier, membersByName) {
+  function normalizeName(name) {
+    return name
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '')
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+  }
+  const occupierWords = new Set(normalizeName(occupier));
+  if (occupierWords.size === 0) return [];
+  return Object.entries(membersByName)
+    .filter(([fullName]) => {
+      const memberWords = new Set(normalizeName(fullName));
+      return [...occupierWords].every(word => memberWords.has(word));
+    })
+    .map(([name, member]) => ({ name, ...member }));
+}
+async function getMembers() {
+  const clubBoardMembers = await (async () => {
+    const [rows] = await pool.promise().execute('SELECT u.name AS name, u.preferredClub AS defaultClub, m.email, c.name AS club, c.url, c.code FROM club_memberships m, clubs c, user u WHERE m.club = c.url AND m.email = u.email ORDER BY u.name ASC;');
+    const clubBoardMembers = {};
+    for (const row of rows) {
+      if (!clubBoardMembers[row.name]) {
+        clubBoardMembers[row.name] = {
+          email: row.email,
+          defaultClub: row.defaultClub,
+          clubs: []
+        };
+      }
+      clubBoardMembers[row.name].clubs.push({ name: row.club, url: row.url, code: row.code });
+    }
+    return clubBoardMembers;
+  })();
+  return clubBoardMembers;
+}
+exports.getMembers = getMembers;
+exports.find = findOccupierMembers;
 async function fetchEvents() {
   try {
     const normalizeDate = value => String(value).slice(0, 10);
@@ -232,6 +272,7 @@ async function fetchEvents() {
     const remainingExisting = new Set(existingEvents.map(makeKey));
     const seenApiKeys = new Set();
     const eventsToAdd = [];
+    const clubMembers = await getMembers();
     for (const room of rooms) {
       const events = await fetchSUIS("prod/sis_api.room_schedule_service.api_get_room_schedule?p_building_code=" + room.building + "&p_room_code=" + room.code);
       if (events.status == "0" || !Array.isArray(events)) {
@@ -261,7 +302,31 @@ async function fetchEvents() {
             event.contact_name = instructors[0].name;
           }
           else {
-            event.contact_name = "Unknown Instructor";
+            event.contact_name = "Unknown";
+          }
+        }
+        let clubCode = null;
+        let clubEstimated = false;
+        if (event.contact_name !== "Unknown") {
+          if (event.type !== "course") {
+            const members = await findOccupierMembers(event.contact_name, clubMembers);
+            if (members.length == 1) {
+              const member = members[0];
+              if (member.clubs.length > 1) {
+                if (member.defaultClub) {
+                  clubCode = member.defaultClub;
+                  clubEstimated = true;
+                }
+                else {
+                  clubEstimated = true;
+                  console.log(`MULTIPLECLUBS > ${member.name} (${member.email}) is a member of (${member.clubs.map(c => c.name).join(", ")}) and is the occupier of event ${event.crn} (${event.event_name})`);
+                }
+              }
+              else if (member.clubs.length === 1) {
+                clubCode = member.clubs[0].url;
+                clubEstimated = true;
+              }
+            }
           }
         }
         const eventObj = {
@@ -283,8 +348,8 @@ async function fetchEvents() {
           eventName: event.type === "course" ? event.course_code + " - " + event.course_title : event.event_name,
           occupier: event.contact_name,
           additionalInfo: null,
-          clubCode: null,
-          clubEstimated: false
+          clubCode,
+          clubEstimated
         };
         eventsToAdd.push(eventObj);
       }
@@ -463,6 +528,109 @@ async function fetchClubs() {
   }
 }
 module.exports.fetchClubs = fetchClubs;
+async function fetchClubMembers() {
+  try {
+    const clubMembers = {};
+    const [clubs] = await pool.promise().execute('SELECT url FROM clubs');
+    for (const club of clubs) {
+      const clubHTML = await fetch(`https://studentlife.sabanciuniv.edu/${club.url}`).then(res => res.text()).catch(err => console.error(err));
+      const $ = cheerio.load(clubHTML);
+      const members = [];
+
+      $('table > tbody').find("tr").each(async (i, el) => {
+        function fixName(n) {
+          const parts = n.split(" ");
+          for (let i = 0; i < parts.length; i++) {
+            if (parts[i].length > 0) {
+              parts[i] = parts[i][0].toUpperCase() + parts[i].slice(1).toLowerCase();
+            }
+          }
+          return parts.join(" ");
+        }
+        const name = $(el).find("td").eq(0).text().trim();
+        const email = $(el).find("td").eq(1).text().trim();
+        const position = $(el).find("td").eq(2).text().trim();
+        if (email && email.includes("@")) members.push({ name: fixName(name), email, position });
+      });
+      if (members.length > 0) {
+        clubMembers[club.url] = members;
+      }
+      else {
+        clubMembers[club.url] = [];
+      }
+    }
+    const [users] = await pool.promise().execute('SELECT email FROM user');
+    let usersToInsert = [];
+    for (const clubUrl in clubMembers) {
+      for (const member of clubMembers[clubUrl]) {
+        const userExists = users.some(u => u.email === member.email);
+        const alreadyInserted = usersToInsert.some(u => u[0] === member.email);
+        if (!userExists && !alreadyInserted) {
+          usersToInsert.push([member.email, member.name]);
+        }
+      }
+    }
+    let membershipsToInsert = [];
+    let membershipsToDelete = [];
+    for (const clubUrl in clubMembers) {
+      const [existingMemberships] = await pool.promise().execute('SELECT email, club FROM club_memberships WHERE club = ?', [clubUrl]);
+      for (const existingMember of existingMemberships) {
+        const isStillAMember = clubMembers[clubUrl].some(m => m.email === existingMember.email);
+        if (!isStillAMember) {
+          membershipsToDelete.push([clubUrl, existingMember.email]);
+        }
+      }
+      for (const member of clubMembers[clubUrl]) {
+        const isAlreadyAMember = existingMemberships.some(m => m.email === member.email && m.club === clubUrl);
+        if (!isAlreadyAMember) {
+          membershipsToInsert.push([clubUrl, member.email]);
+        }
+      }
+    }
+    const connection = await pool.promise().getConnection();
+    try {
+      const usersAdded = usersToInsert.length;
+      await connection.beginTransaction();
+      while (usersToInsert.length > 0) {
+        const insertions = usersToInsert.length > 500 ? usersToInsert.splice(0, 500) : usersToInsert;
+        usersToInsert = usersToInsert.length > 500 ? usersToInsert.splice(500) : [];
+        await connection.execute('INSERT INTO user (email, name) VALUES ' + insertions.map(() => '(?, ?)').join(', '), insertions.flat());
+      }
+      const membershipsAdded = membershipsToInsert.length;
+      console.log(`Adding ${membershipsAdded} memberships and removing ${membershipsToDelete.length} memberships`);
+      while (membershipsToInsert.length > 0) {
+        const insertions = membershipsToInsert.length > 500 ? membershipsToInsert.splice(0, 500) : membershipsToInsert;
+        membershipsToInsert = membershipsToInsert.length > 500 ? membershipsToInsert.splice(500) : [];
+        await connection.execute('INSERT INTO club_memberships (club, email) VALUES ' + insertions.map(() => '(?, ?)').join(', '), insertions.flat());
+      }
+      const membershipsRemoved = membershipsToDelete.length;
+      while (membershipsToDelete.length > 0) {
+        const deletions = membershipsToDelete.length > 500 ? membershipsToDelete.splice(0, 500) : membershipsToDelete;
+        membershipsToDelete = membershipsToDelete.length > 500 ? membershipsToDelete.splice(500) : [];
+        await connection.execute('DELETE FROM club_memberships WHERE ' + deletions.map(() => '(club = ? AND email = ?)').join(' OR '), deletions.flat());
+      }
+      await connection.commit();
+      return { s: true, usersAdded, membershipsAdded, membershipsRemoved };
+    }
+    catch (error) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error('Rollback failed:', rollbackError.message);
+      }
+      console.error('Original database error:', error);
+      return { s: false, e: error.message, details: error.stack };
+    }
+    finally {
+      await connection.release();
+    }
+  }
+  catch (error) {
+    console.error('Error fetching club members:', error.message);
+    return { s: false, e: error.message, details: error.stack };
+  }
+}
+module.exports.fetchClubMembers = fetchClubMembers;
 async function getAllRooms() {
   const [rows] = await pool.promise().execute('SELECT room.*, building.name AS building_name FROM room, building WHERE room.building = building.building');
   return rows;
@@ -473,7 +641,7 @@ async function getAllEvents() {
   return rows;
 }
 module.exports.getAllEvents = getAllEvents;
-async function searchEvents(building, roomcode, startDate, endDate) {
+async function searchEvents(building, roomcode, startDate, endDate, isClubEvent = false) {
   const conditions = [];
   const params = [];
   if (building && building.trim() !== "") {
@@ -507,9 +675,12 @@ async function searchEvents(building, roomcode, startDate, endDate) {
       params.push(...daysInRange);
     }
   }
+  if (isClubEvent === true) {
+    conditions.push('clubCode IS NOT NULL');
+  }
 
   const [rows] = await pool.promise().execute(
-    `SELECT * FROM event WHERE ${conditions.join(' AND ')}`,
+    `SELECT event.*, clubs.name AS club_name, clubs.code AS club_short, clubs.logoURL AS club_logo, clubs.hideCode AS club_hideCode FROM event LEFT JOIN clubs ON event.clubCode = clubs.url ${conditions.length > 0 ? 'WHERE' : ''} ${conditions.join(' AND ')}`,
     params
   );
   return rows.map(r => {
@@ -523,6 +694,30 @@ async function searchEvents(building, roomcode, startDate, endDate) {
     if (r.isCourse && r.courseInfo && r.courseInfo.instructors && Array.isArray(r.courseInfo.instructors)) {
       r.courseInfo.instructors = r.courseInfo.instructors.map(i => i.name);
     }
+    if (r.clubCode) {
+      r.club = {
+        name: r.club_name || null,
+        code: r.club_hideCode ? null : r.club_short || null,
+        logoURL: r.club_logo || null
+      }
+    }
+    else if (r.clubEstimated) {
+      r.club = {
+        name: "Unknown Club",
+        code: null,
+        logoURL: null
+      }
+    }
+    else {
+      r.club = null;
+    }
+    delete r.clubCode;
+    delete r.club_hideCode;
+    delete r.club_logo;
+    delete r.club_name;
+    delete r.club_short;
+    r.clubEvent = r.clubEstimated ? 1 : 0;
+    delete r.clubEstimated;
     return r;
   });
 }
