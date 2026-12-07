@@ -1,11 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../app_colors.dart';
 import '../models/room.dart';
-import '../models/room_availability.dart';
-import '../models/schedule.dart';
 import '../services/room_service.dart';
-import '../services/schedule_service.dart';
-import 'package:flutter/services.dart';
 
 class SearchPage extends StatelessWidget {
   final VoidCallback? onBack;
@@ -17,6 +14,7 @@ class SearchPage extends StatelessWidget {
     return _SearchPageContent(onBack: onBack);
   }
 }
+
 class _SearchPageContent extends StatefulWidget {
   final VoidCallback? onBack;
 
@@ -29,7 +27,6 @@ class _SearchPageContent extends StatefulWidget {
 class _SearchPageContentState extends State<_SearchPageContent> {
   final TextEditingController searchController = TextEditingController();
 
-
   static const _excludedBuildings = {'KCC', 'OUT', 'SUNUM', 'ALT', 'COA', 'SC'};
 
   String building = 'Any building';
@@ -40,14 +37,9 @@ class _SearchPageContentState extends State<_SearchPageContent> {
   String searchQuery = '';
   bool ascending = true;
 
-
   List<Room> allRooms = [];
   bool loading = true;
   String? error;
-
-
-  final Map<String, List<Schedule>?> schedules = {};
-  final Set<String> loadingSchedules = {};
 
   @override
   void initState() {
@@ -77,37 +69,11 @@ class _SearchPageContentState extends State<_SearchPageContent> {
             .toList();
         loading = false;
       });
-    } catch (e,s) {
+    } catch (e, s) {
       if (!mounted) return;
       setState(() {
-        error = e.toString() + '\n' + s.toString();
+        error = '$e\n$s';
         loading = false;
-      });
-    }
-  }
-
-
-  Future<void> loadSchedules(List<Room> rooms) async {
-    final todo = rooms
-        .where((r) =>
-    !schedules.containsKey(roomName(r)) &&
-        !loadingSchedules.contains(roomName(r)))
-        .toList();
-    if (todo.isEmpty) return;
-    setState(() => loadingSchedules.addAll(todo.map(roomName)));
-
-    const batchSize = 4;
-    for (var i = 0; i < todo.length; i += batchSize) {
-      final batch = todo.skip(i).take(batchSize).toList();
-      final results = await Future.wait(batch.map((r) async {
-        return null;
-      }));
-      if (!mounted) return;
-      setState(() {
-        for (var j = 0; j < batch.length; j++) {
-          schedules[roomName(batch[j])] = results[j];
-          loadingSchedules.remove(roomName(batch[j]));
-        }
       });
     }
   }
@@ -150,13 +116,11 @@ class _SearchPageContentState extends State<_SearchPageContent> {
 
       final capacityMatch = capacity == 'Any capacity' ||
           (capacity == '1-20' && roomCapacity <= 20) ||
-          (capacity == '21-50' &&
-              roomCapacity >= 21 &&
-              roomCapacity <= 50) ||
+          (capacity == '21-50' && roomCapacity >= 21 && roomCapacity <= 50) ||
           (capacity == '50+' && roomCapacity > 50);
 
-      final facilityMatch = facility == 'Any facilities' ||
-          room.attributes.contains(facility);
+      final facilityMatch =
+          facility == 'Any facilities' || room.attributes.contains(facility);
 
       return idMatch &&
           buildingMatch &&
@@ -176,7 +140,6 @@ class _SearchPageContentState extends State<_SearchPageContent> {
     setState(() {
       searchQuery = searchController.text.trim();
     });
-    loadSchedules(filteredRooms);
   }
 
   void resetFilters() {
@@ -189,17 +152,19 @@ class _SearchPageContentState extends State<_SearchPageContent> {
       searchController.clear();
       ascending = true;
     });
-    loadSchedules(filteredRooms);
   }
 
+
+  String _hm(String t) =>
+      RegExp(r'^\d{2}:\d{2}:\d{2}$').hasMatch(t) ? t.substring(0, 5) : t;
 
   String availabilityText(Room room) {
     String response = 'Unknown availability';
     if (room.availability == 'AVAILABLE') {
       response = 'Available';
     } else if (room.availability == 'RESERVED') {
-      if (room.currentEvent != null) {
-        final event = room.currentEvent!;
+      final event = room.currentEvent;
+      if (event is Map && (event['eventName'] ?? '').toString().isNotEmpty) {
         response = '${event['eventName']} is ongoing';
       } else {
         response = 'Reserved';
@@ -207,8 +172,9 @@ class _SearchPageContentState extends State<_SearchPageContent> {
     } else if (room.availability == 'CLAIMED') {
       return 'Claimed';
     }
-    if (room.until != null && room.until != '') {
-      response += ' until ${room.until}';
+    final until = room.until;
+    if (until != null && until.isNotEmpty) {
+      response += ' until ${_hm(until)}';
     }
     return response;
   }
@@ -221,10 +187,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
       ) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 9,
-          vertical: 5,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
         decoration: BoxDecoration(
           color: AppColors.cream,
           borderRadius: BorderRadius.circular(5),
@@ -234,10 +197,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
           children: [
             Text(
               title,
-              style: TextStyle(
-                fontSize: 10,
-                color: AppColors.grey,
-              ),
+              style: const TextStyle(fontSize: 10, color: AppColors.grey),
             ),
             DropdownButtonHideUnderline(
               child: DropdownButton<String>(
@@ -258,10 +218,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
                 items: options.map((option) {
                   return DropdownMenuItem<String>(
                     value: option,
-                    child: Text(
-                      option,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    child: Text(option, overflow: TextOverflow.ellipsis),
                   );
                 }).toList(),
                 onChanged: onChanged,
@@ -273,20 +230,11 @@ class _SearchPageContentState extends State<_SearchPageContent> {
     );
   }
 
-  Widget facilityIcon(IconData icon) {
-    return Icon(
-      icon,
-      size: 19,
-      color: AppColors.teal,
-    );
-  }
-
   Widget roomCard(Room room) {
-    final facilities = room.attributes;
     final List<RoomAttributeIcon> facilityIcons = [];
-    for (final facility in facilities) {
-      if (AttributeTags.attributeIcons.containsKey(facility)) {
-        facilityIcons.add(AttributeTags.attributeIcons[facility]!);
+    for (final f in room.attributes) {
+      if (AttributeTags.attributeIcons.containsKey(f)) {
+        facilityIcons.add(AttributeTags.attributeIcons[f]!);
       }
     }
 
@@ -295,9 +243,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
         Navigator.pushNamed(
           context,
           '/room_details',
-          arguments: {
-            'room': room,
-          },
+          arguments: {'room': room},
         );
       },
       child: Container(
@@ -319,10 +265,8 @@ class _SearchPageContentState extends State<_SearchPageContent> {
               ),
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 11,
-                    vertical: 11,
-                  ),
+                  padding:
+                  const EdgeInsets.symmetric(horizontal: 11, vertical: 11),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -338,9 +282,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
                               ),
                             ),
                           ),
-                          Row(
-                            children: facilityIcons,
-                          ),
+                          Row(children: facilityIcons),
                           const SizedBox(width: 5),
                           const Icon(
                             Icons.chevron_right,
@@ -383,7 +325,8 @@ class _SearchPageContentState extends State<_SearchPageContent> {
           statusBarIconBrightness: Brightness.dark,
           statusBarBrightness: Brightness.light,
         ),
-        title: Text('Search Rooms',
+        title: const Text(
+          'Search Rooms',
           style: TextStyle(
             fontSize: 30,
             fontWeight: FontWeight.w700,
@@ -393,7 +336,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
         leading: Row(
           children: [
             IconButton(
-              icon: Icon(Icons.arrow_back_ios_new,
+              icon: const Icon(Icons.arrow_back_ios_new,
                   color: AppColors.dark, size: 22),
               onPressed: () {
                 if (widget.onBack != null) {
@@ -409,48 +352,29 @@ class _SearchPageContentState extends State<_SearchPageContent> {
       backgroundColor: AppColors.blue_background,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 22,
-            vertical: 22,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 22),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
+              const Text(
                 'Search by ID or narrow down with filters.',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: AppColors.grey,
-                ),
+                style: TextStyle(fontSize: 12, color: AppColors.grey),
               ),
-
               const SizedBox(height: 12),
-
-
               const Text(
                 'Room ID (optional)',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: AppColors.dark,
-                ),
+                style: TextStyle(fontSize: 12, color: AppColors.dark),
               ),
-
               const SizedBox(height: 5),
-
               TextField(
                 controller: searchController,
                 onChanged: (text) => setState(() => searchQuery = text.trim()),
                 onSubmitted: (_) => search(),
                 decoration: InputDecoration(
                   hintText: 'e.g. FASS G015',
-                  hintStyle: TextStyle(
-                    color: AppColors.grey,
-                    fontSize: 12,
-                  ),
-                  prefixIcon: const Icon(
-                    Icons.search,
-                    color: AppColors.teal,
-                  ),
+                  hintStyle:
+                  const TextStyle(color: AppColors.grey, fontSize: 12),
+                  prefixIcon: const Icon(Icons.search, color: AppColors.teal),
                   filled: true,
                   fillColor: AppColors.cream,
                   isDense: true,
@@ -460,10 +384,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
                   ),
                 ),
               ),
-
               const SizedBox(height: 14),
-
-              // FILTERS
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -479,15 +400,11 @@ class _SearchPageContentState extends State<_SearchPageContent> {
                     onPressed: resetFilters,
                     child: const Text(
                       'Reset',
-                      style: TextStyle(
-                        color: AppColors.teal,
-                        fontSize: 11,
-                      ),
+                      style: TextStyle(color: AppColors.teal, fontSize: 11),
                     ),
                   ),
                 ],
               ),
-
               Row(
                 children: [
                   filterDropdown(
@@ -505,9 +422,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
                   ),
                 ],
               ),
-
               const SizedBox(height: 9),
-
               Row(
                 children: [
                   filterDropdown(
@@ -525,18 +440,13 @@ class _SearchPageContentState extends State<_SearchPageContent> {
                   ),
                 ],
               ),
-
               const SizedBox(height: 15),
-
               CustomButton(
                   width: double.infinity,
                   height: 43,
                   onPressed: search,
                   text: 'Search'),
-
               const SizedBox(height: 18),
-
-
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -549,30 +459,20 @@ class _SearchPageContentState extends State<_SearchPageContent> {
                     ),
                   ),
                   TextButton.icon(
-                    onPressed: () {
-                      setState(() => ascending = !ascending);
-                    },
+                    onPressed: () => setState(() => ascending = !ascending),
                     icon: Icon(
-                      ascending
-                          ? Icons.arrow_upward
-                          : Icons.arrow_downward,
+                      ascending ? Icons.arrow_upward : Icons.arrow_downward,
                       size: 14,
                       color: AppColors.teal,
                     ),
                     label: const Text(
                       'Room ID',
-                      style: TextStyle(
-                        color: AppColors.teal,
-                        fontSize: 11,
-                      ),
+                      style: TextStyle(color: AppColors.teal, fontSize: 11),
                     ),
                   ),
                 ],
               ),
-
               const SizedBox(height: 6),
-
-
               if (loading)
                 const Center(
                   child: Padding(
@@ -588,7 +488,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
                       children: [
                         Text(
                           'Rooms could not be loaded. Error: $error',
-                          style: TextStyle(color: AppColors.grey),
+                          style: const TextStyle(color: AppColors.grey),
                         ),
                         TextButton(
                           onPressed: loadRooms,

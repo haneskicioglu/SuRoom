@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-
 import '../app_colors.dart';
 import '../models/room.dart';
 import '../models/room_availability.dart';
 import '../models/schedule.dart';
 import '../services/schedule_service.dart';
+import 'claim_form.dart';
 
 String _roomName(Room r) => '${r.building} ${r.code}';
 
@@ -18,6 +18,8 @@ int _nowMinutes() {
 String _fmtMin(int m) =>
     '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
 
+String _hm(String? t) =>
+    t == null ? '' : (t.length >= 5 ? t.substring(0, 5) : t);
 
 int? _floorOf(String roomCode) {
   if (roomCode.isEmpty) return null;
@@ -31,7 +33,7 @@ String _eventTitle(Schedule s) => s.event_name.isNotEmpty
     ? s.event_name
     : '${s.course_code} ${s.course_title}'.trim();
 
-/// The API has no "exam" type; events whose name mentions an exam are shown as exams.
+
 bool _isExam(Schedule s) {
   final n = s.event_name.toLowerCase();
   return n.contains('exam') ||
@@ -72,7 +74,8 @@ class AvailabilityCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Color color = AppColors.dark;
-    String titleText = loading ? 'Checking availability…' : 'Unknown Availability';
+    String titleText =
+    loading ? 'Checking availability…' : 'Unknown Availability';
     String subtitleText = loading
         ? 'Loading the room schedule.'
         : 'We don\'t have information about this room\'s availability.';
@@ -82,7 +85,7 @@ class AvailabilityCard extends StatelessWidget {
     if (av != null && av.isFree) {
       color = AppColors.teal;
       titleText = av.until != null
-          ? 'Available until ${av.until}'
+          ? 'Available until ${_hm(av.until)}'
           : 'Available for the rest of the day';
       subtitleText = 'Please check the room yourself to confirm.';
     } else if (av != null) {
@@ -90,7 +93,7 @@ class AvailabilityCard extends StatelessWidget {
       final s = av.current;
       if (s == null) {
         titleText = 'Reserved';
-        subtitleText = 'This room is reserved until ${av.until}.';
+        subtitleText = 'This room is reserved until ${_hm(av.until)}.';
       } else {
         if (s.type == 'course') {
           titleText = 'Class in Progress';
@@ -103,16 +106,18 @@ class AvailabilityCard extends StatelessWidget {
           titleText = 'Exam in Progress';
           eventContainer.add(_eventBox(AppColors.darkRed, [
             _bold(_eventTitle(s)),
-            if (s.contact_name.isNotEmpty) _normal('Reserved by ${s.contact_name}'),
+            if (s.contact_name.isNotEmpty)
+              _normal('Reserved by ${s.contact_name}'),
           ]));
         } else {
           titleText = 'Event in Progress';
           eventContainer.add(_eventBox(AppColors.blurple, [
             _bold(_eventTitle(s)),
-            if (s.contact_name.isNotEmpty) _normal('Reserved by ${s.contact_name}'),
+            if (s.contact_name.isNotEmpty)
+              _normal('Reserved by ${s.contact_name}'),
           ]));
         }
-        subtitleText = 'Next availability: ${av.until}';
+        subtitleText = 'Next availability: ${_hm(av.until)}';
       }
     }
 
@@ -165,13 +170,13 @@ class RoomDetails extends StatelessWidget {
       leading: Row(
         children: [
           IconButton(
-            icon: Icon(Icons.arrow_back_ios_new, color: AppColors.dark, size: 22),
+            icon: Icon(Icons.arrow_back_ios_new,
+                color: AppColors.dark, size: 22),
             onPressed: () => Navigator.pop(context),
           ),
         ],
       ),
     );
-
 
     final args = ModalRoute.of(context)?.settings.arguments;
     final Room? room =
@@ -205,17 +210,17 @@ class RoomDetails extends StatelessWidget {
 
     final floor = _floorOf(room.code);
     final locationText = floor == null
-        ? room.building_name
-        : '${room.building_name}\n${AllFloors.get(floor)}';
+        ? room.building
+        : '${room.building}\n${AllFloors.get(floor)}';
 
     return Scaffold(
       backgroundColor: AppColors.blue_background,
       appBar: myBar,
       body: FutureBuilder<List<Schedule>>(
-
         future: ScheduleService.fetchSchedules(
           buildingCode: room.building,
           roomCode: room.code,
+          date: DateTime.now(),
         ),
         builder: (context, snap) {
           final loading = snap.connectionState != ConnectionState.done;
@@ -224,7 +229,8 @@ class RoomDetails extends StatelessWidget {
           RoomAvailability? av;
           if (schedules != null) {
             final now = _nowMinutes();
-            av = RoomAvailability.compute(schedules, DateTime.now(), now, now + 1);
+            av = RoomAvailability.compute(
+                schedules, DateTime.now(), now, now + 1);
           }
 
           final List<Container> extraDetails = [];
@@ -250,7 +256,15 @@ class RoomDetails extends StatelessWidget {
                               fontWeight: FontWeight.w500,
                               color: AppColors.cream)),
                       CustomButton(
-                          text: 'Claim This Room', onPressed: () {}, fontSize: 18),
+                          text: 'Claim This Room',
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => ClaimRoomPage(
+                                  room: room, freeUntil: av?.until),
+                            ),
+                          ),
+                          fontSize: 18),
                     ])));
           }
 
@@ -287,12 +301,14 @@ class RoomDetails extends StatelessWidget {
                               Expanded(
                                   child: Column(
                                       mainAxisSize: MainAxisSize.min,
-                                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                                      crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
                                       children: columnOne)),
                               Expanded(
                                   child: Column(
                                       mainAxisSize: MainAxisSize.min,
-                                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                                      crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
                                       children: columnTwo))
                             ]),
                       ]),
@@ -346,7 +362,6 @@ class _RoomAvailabilityPreview extends StatelessWidget {
     required this.loading,
   });
 
-
   static const _dayStart = 8 * 60; // 08:00
   static const _dayEnd = 22 * 60; // 22:00
   static const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -359,7 +374,6 @@ class _RoomAvailabilityPreview extends StatelessWidget {
     Navigator.pushNamed(context, '/room_schedule',
         arguments: {'id': _roomName(room), 'room': room});
   }
-
 
   List<(String, String, bool)> _slots() {
     final bookings = <(int, int, Schedule)>[];
@@ -414,7 +428,8 @@ class _RoomAvailabilityPreview extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(dateText,
-                        style: const TextStyle(fontSize: 15, color: AppColors.grey)),
+                        style: const TextStyle(
+                            fontSize: 15, color: AppColors.grey)),
                   ),
                   TextButton(
                     onPressed: () => _openSchedule(context),
@@ -438,8 +453,8 @@ class _RoomAvailabilityPreview extends StatelessWidget {
                   final (time, label, available) = slot;
                   return Container(
                     margin: const EdgeInsets.only(bottom: 6),
-                    padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 12),
                     decoration: BoxDecoration(
                       color: available ? AppColors.teal : Colors.transparent,
                       borderRadius: BorderRadius.circular(6),
@@ -458,14 +473,15 @@ class _RoomAvailabilityPreview extends StatelessWidget {
                         if (available)
                           const Padding(
                             padding: EdgeInsets.only(right: 8),
-                            child:
-                            Icon(Icons.check, size: 18, color: AppColors.lime),
+                            child: Icon(Icons.check,
+                                size: 18, color: AppColors.lime),
                           ),
                         Text(label,
                             style: TextStyle(
                                 fontSize: 16,
-                                fontWeight:
-                                available ? FontWeight.w600 : FontWeight.w400,
+                                fontWeight: available
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
                                 color: available
                                     ? AppColors.cream
                                     : AppColors.grey)),

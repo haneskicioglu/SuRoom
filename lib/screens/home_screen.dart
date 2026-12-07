@@ -163,6 +163,11 @@ class _ActivitiesCard extends StatelessWidget {
     'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'
   ];
 
+  static DateTime _date(CampusEvent e) =>
+      EventService.nextDate(e) ?? DateTime.now();
+
+  static String _hm(String t) => t.length >= 5 ? t.substring(0, 5) : t;
+
   Widget _note(String text) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 8),
     child: Text(text,
@@ -233,10 +238,11 @@ class _ActivitiesCard extends StatelessWidget {
                   children: [
                     for (final e in events.take(2)) ...[
                       _EventItem(
-                        day: e.date.day.toString().padLeft(2, '0'),
-                        month: _months[e.date.month - 1],
-                        title: e.name,
-                        info: '${e.beginTime} · ${e.roomName}',
+                        day: _date(e).day.toString().padLeft(2, '0'),
+                        month: _months[_date(e).month - 1],
+                        title: e.eventName,
+                        info:
+                        '${_hm(e.startTime)} · ${e.building} ${e.roomcode}',
                       ),
                       const SizedBox(height: 14),
                     ],

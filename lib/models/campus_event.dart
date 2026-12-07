@@ -1,46 +1,83 @@
 class CampusEvent {
-  final String name;
-  final DateTime date;
-  final String beginTime;
+  final String id;
+  final String building;
+  final String roomcode;
+  final int isCourse;
+  final int isRepeat;
+  final String startRepeat;
+  final String endRepeat;
+  final String repeatDays;
+  final String startTime;
   final String endTime;
-  final String buildingCode;
-  final String roomCode;
-  final String contactName;
+  final Map<String, dynamic>? courseInfo;
+  final String eventName;
+  final String occupier;
+  final String? additionalInfo;
+  final Map<String, dynamic>? club;
+  final int clubEvent;
 
   CampusEvent({
-    required this.name,
-    required this.date,
-    required this.beginTime,
+    required this.id,
+    required this.building,
+    required this.roomcode,
+    required this.isCourse,
+    required this.isRepeat,
+    required this.startRepeat,
+    required this.endRepeat,
+    required this.repeatDays,
+    required this.startTime,
     required this.endTime,
-    required this.buildingCode,
-    required this.roomCode,
-    required this.contactName,
+    this.courseInfo,
+    required this.eventName,
+    required this.occupier,
+    this.additionalInfo,
+    this.club,
+    required this.clubEvent,
   });
-
-  /// "FENS G032"
-  String get roomName => '$buildingCode $roomCode';
 
   factory CampusEvent.fromJson(Map<String, dynamic> json) {
     return CampusEvent(
-      name: json['name'] ?? '',
-      date: DateTime.tryParse(json['date'] ?? '') ?? DateTime.now(),
-      beginTime: json['begin_time'] ?? '',
-      endTime: json['end_time'] ?? '',
-      buildingCode: json['building_code'] ?? '',
-      roomCode: json['room_code'] ?? '',
-      contactName: json['contact_name'] ?? '',
+      id: (json['id'] ?? '').toString(),
+      building: json['building'] ?? '',
+      roomcode: json['roomcode'] ?? '',
+      isCourse: (json['isCourse'] as num?)?.toInt() ?? 0,
+      isRepeat: (json['isRepeat'] as num?)?.toInt() ?? 0,
+      startRepeat: json['startRepeat'] ?? '',
+      endRepeat: json['endRepeat'] ?? '',
+      repeatDays: json['repeatDays'] ?? '',
+      startTime: json['startTime'] ?? '',
+      endTime: json['endTime'] ?? '',
+      courseInfo: json['courseInfo'] as Map<String, dynamic>?,
+      eventName: json['eventName'] ?? '',
+      occupier: json['occupier'] ?? '',
+      additionalInfo: json['additionalInfo']?.toString(),
+      club: json['club'] as Map<String, dynamic>?,
+      clubEvent: (json['clubEvent'] as num?)?.toInt() ?? 0,
     );
   }
 
+  static List<CampusEvent> listFromJson(List<dynamic> list) => list
+      .map((e) => CampusEvent.fromJson(e as Map<String, dynamic>))
+      .toList();
+
   Map<String, dynamic> toJson() {
     return {
-      'name': name,
-      'date': date.toIso8601String(),
-      'begin_time': beginTime,
-      'end_time': endTime,
-      'building_code': buildingCode,
-      'room_code': roomCode,
-      'contact_name': contactName,
+      'id': id,
+      'building': building,
+      'roomcode': roomcode,
+      'isCourse': isCourse,
+      'isRepeat': isRepeat,
+      'startRepeat': startRepeat,
+      'endRepeat': endRepeat,
+      'repeatDays': repeatDays,
+      'startTime': startTime,
+      'endTime': endTime,
+      'courseInfo': courseInfo,
+      'eventName': eventName,
+      'occupier': occupier,
+      'additionalInfo': additionalInfo,
+      'club': club,
+      'clubEvent': clubEvent,
     };
   }
 }
