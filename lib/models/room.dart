@@ -1,45 +1,58 @@
+import 'schedule.dart';
+
 class Room {
   final String building;
-  final String building_name;
   final String code;
   final String description;
   final String category;
-  final int capacity;
   final double efficiency;
+  final int capacity;
   final List<String> attributes;
+  final dynamic location;
+  final dynamic aliases;
+  final String tourURL;
   final String availability;
-  final String until;
   final dynamic currentEvent;
+  final String? until;
+  final List<Schedule> schedule;
 
   Room({
     required this.building,
-    required this.building_name,
     required this.code,
     required this.description,
     required this.category,
-    required this.capacity,
     required this.efficiency,
+    required this.capacity,
     required this.attributes,
+    this.location,
+    this.aliases,
+    required this.tourURL,
     required this.availability,
-    required this.until,
     this.currentEvent,
+    this.until,
+    required this.schedule,
   });
 
-
-  factory Room.fromJson(Map<String, dynamic> json,
-      {List<String> aliases = const []}) {
+  factory Room.fromJson(Map<String, dynamic> json) {
     return Room(
       building: json['building'] ?? '',
-      building_name: json['building_name'] ?? '',
       code: json['code'] ?? '',
       description: json['description'] ?? '',
       category: json['category'] ?? '',
-      capacity: json['capacity'] ?? 0,
-      efficiency: (json['efficiency'] ?? 0).toDouble(),
-      attributes: List<String>.from(json['attributes'] ?? []),
+      efficiency: (json['efficiency'] as num?)?.toDouble() ?? 0,
+      capacity: (json['capacity'] as num?)?.toInt() ?? 0,
+      attributes: (json['attributes'] as List? ?? [])
+          .map((e) => e.toString())
+          .toList(),
+      location: json['location'],
+      aliases: json['aliases'],
+      tourURL: json['tourURL'] ?? '',
       availability: json['availability'] ?? '',
-      until: json['until'] ?? '',
-      currentEvent: json['currentEvent'] ?? null
+      currentEvent: json['currentEvent'],
+      until: json['until']?.toString(),
+      schedule: (json['schedule'] as List? ?? [])
+          .map((e) => Schedule.fromJson(e as Map<String, dynamic>))
+          .toList(),
     );
   }
 
@@ -49,12 +62,16 @@ class Room {
       'code': code,
       'description': description,
       'category': category,
-      'capacity': capacity,
       'efficiency': efficiency,
+      'capacity': capacity,
       'attributes': attributes,
+      'location': location,
+      'aliases': aliases,
+      'tourURL': tourURL,
       'availability': availability,
-      'until': until,
       'currentEvent': currentEvent,
+      'until': until,
+      'schedule': schedule.map((e) => e.toJson()).toList(),
     };
   }
 }

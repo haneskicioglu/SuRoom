@@ -15,9 +15,9 @@
       <root url="file://$USER_HOME$/.pub-cache/hosted/pub.dev/package_info_plus-10.2.2" />
       <root url="file://$USER_HOME$/.pub-cache/hosted/pub.dev/geolocator-14.1.2" />
       <root url="file://$USER_HOME$/.pub-cache/hosted/pub.dev/geolocator_android-5.2.1" />
-      <root url="file://$USER_HOME$/.pub-cache/hosted/pub.dev/shared_preferences_foundation-2.6.2" />
       <root url="file://$USER_HOME$/.pub-cache/hosted/pub.dev/firebase_core-5.2.0" />
       <root url="file://$USER_HOME$/.pub-cache/hosted/pub.dev/firebase_core_web-4.2.0" />
+      <root url="file://$USER_HOME$/.pub-cache/hosted/pub.dev/shared_preferences_foundation-2.5.7" />
     </CLASSES>
     <JAVADOC />
     <SOURCES />

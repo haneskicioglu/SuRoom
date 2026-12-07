@@ -27,7 +27,6 @@ class _FindRoomPageState extends State<FindRoomPage> {
     'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
   ];
 
-
   DateTime date = DateTime.now();
   TimeOfDay start = const TimeOfDay(hour: 14, minute: 0);
   TimeOfDay end = const TimeOfDay(hour: 15, minute: 0);
@@ -36,7 +35,6 @@ class _FindRoomPageState extends State<FindRoomPage> {
   Set<String> facilities = {};
   bool ascending = true;
 
-
   String appliedBuilding = 'Any building';
   int appliedSeats = 1;
   Set<String> appliedFacilities = {};
@@ -44,10 +42,9 @@ class _FindRoomPageState extends State<FindRoomPage> {
   TimeOfDay appliedStart = const TimeOfDay(hour: 14, minute: 0);
   TimeOfDay appliedEnd = const TimeOfDay(hour: 15, minute: 0);
 
-
+  // Anahtar: "BINA KOD YYYY-M-D" — her gün ayrı saklanır
   final Map<String, List<Schedule>?> schedules = {};
   final Set<String> loadingSchedules = {};
-
 
   List<Room> allRooms = [];
   bool loading = true;
@@ -83,20 +80,25 @@ class _FindRoomPageState extends State<FindRoomPage> {
     }
   }
 
-
   String roomName(Room r) => '${r.building} ${r.code}';
 
+  String _key(Room r, DateTime d) =>
+      '${roomName(r)} ${d.year}-${d.month}-${d.day}';
+
+  String _hm(String? t) =>
+      t == null ? '' : (t.length >= 5 ? t.substring(0, 5) : t);
 
   Future<void> loadSchedules(List<Room> rooms) async {
+    final day = appliedDate;
     final todo = rooms
         .where((r) =>
-    !schedules.containsKey(roomName(r)) &&
-        !loadingSchedules.contains(roomName(r)))
+    !schedules.containsKey(_key(r, day)) &&
+        !loadingSchedules.contains(_key(r, day)))
         .toList();
     if (todo.isEmpty) return;
-    setState(() => loadingSchedules.addAll(todo.map(roomName)));
+    setState(() => loadingSchedules.addAll(todo.map((r) => _key(r, day))));
 
-    // Aynı anda en fazla 4 istek; ekran her grup bitince bir kez güncellenir
+
     const batchSize = 4;
     for (var i = 0; i < todo.length; i += batchSize) {
       final batch = todo.skip(i).take(batchSize).toList();
@@ -105,6 +107,7 @@ class _FindRoomPageState extends State<FindRoomPage> {
           return await ScheduleService.fetchSchedules(
             buildingCode: r.building,
             roomCode: r.code,
+            date: day,
           );
         } catch (e) {
           print('SCHEDULE HATA ${roomName(r)}: $e');
@@ -114,17 +117,17 @@ class _FindRoomPageState extends State<FindRoomPage> {
       if (!mounted) return;
       setState(() {
         for (var j = 0; j < batch.length; j++) {
-          schedules[roomName(batch[j])] = results[j];
-          loadingSchedules.remove(roomName(batch[j]));
+          schedules[_key(batch[j], day)] = results[j];
+          loadingSchedules.remove(_key(batch[j], day));
         }
       });
     }
   }
+
   int _min(TimeOfDay t) => t.hour * 60 + t.minute;
 
-
   RoomAvailability? availabilityOf(Room r) {
-    final list = schedules[roomName(r)];
+    final list = schedules[_key(r, appliedDate)];
     if (list == null) return null;
     return RoomAvailability.compute(
         list, appliedDate, _min(appliedStart), _min(appliedEnd));
@@ -146,7 +149,7 @@ class _FindRoomPageState extends State<FindRoomPage> {
   List<Room> get filteredRooms {
     final result = allRooms.where((room) {
       final buildingMatch = appliedBuilding == 'Any building' ||
-          room.building_name == appliedBuilding;
+          room.building == appliedBuilding;
       final seatsMatch = room.capacity >= appliedSeats;
       final facilityMatch =
       room.attributes.toSet().containsAll(appliedFacilities);
@@ -190,7 +193,6 @@ class _FindRoomPageState extends State<FindRoomPage> {
     });
     loadSchedules(filteredRooms);
   }
-
 
   Widget _pickerTheme(BuildContext context, Widget? child) {
     return Theme(
@@ -287,25 +289,6 @@ class _FindRoomPageState extends State<FindRoomPage> {
     );
   }
 
-  IconData facilityIcon(String f) {
-    final t = f.toLowerCase();
-    if (t.contains('projector')) return Icons.slideshow_outlined;
-    if (t.contains('whiteboard')) return Icons.edit_outlined;
-    if (t.contains('mic')) return Icons.mic_none_outlined;
-    if (t.contains('sound')) return Icons.speaker_outlined;
-    if (t.contains('pc')) return Icons.computer_outlined;
-    if (t.contains('online') || t.contains('hybrid') || t.contains('hbyrid')) {
-      return Icons.videocam_outlined;
-    }
-    if (t.contains('internet') || t.contains('dataport')) {
-      return Icons.lan_outlined;
-    }
-    if (t.contains('window')) return Icons.desktop_access_disabled_outlined;
-    if (t.contains('translation')) return Icons.translate;
-    if (t.contains('amphi')) return Icons.stairs_outlined;
-    return Icons.check_circle_outline;
-  }
-
   String fmt(TimeOfDay t) =>
       '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
@@ -379,7 +362,7 @@ class _FindRoomPageState extends State<FindRoomPage> {
               child: Column(
                 children: [
                   Text('Rooms could not be loaded.\n$error',
-                      style: TextStyle(color: AppColors.dark)),
+                      style: const TextStyle(color: AppColors.dark)),
                   TextButton(
                     onPressed: loadRooms,
                     child: const Text('Try again',
@@ -413,8 +396,8 @@ class _FindRoomPageState extends State<FindRoomPage> {
       child: Column(
         children: [
           ListTile(
-            leading:
-            const Icon(Icons.calendar_today_outlined, color: AppColors.teal),
+            leading: const Icon(Icons.calendar_today_outlined,
+                color: AppColors.teal),
             title: Text(dateText,
                 style: const TextStyle(
                     fontSize: 18,
@@ -541,7 +524,7 @@ class _FindRoomPageState extends State<FindRoomPage> {
   Widget _roomCard(Room room) {
     final facs = room.attributes;
     final av = availabilityOf(room);
-    final checking = loadingSchedules.contains(roomName(room));
+    final checking = loadingSchedules.contains(_key(room, appliedDate));
 
     String status;
     String? detail;
@@ -554,15 +537,16 @@ class _FindRoomPageState extends State<FindRoomPage> {
       bar = AppColors.grey;
     } else if (av.isFree) {
       status = av.until != null
-          ? 'Free until ${av.until}'
+          ? 'Free until ${_hm(av.until)}'
           : 'Free for the rest of the day';
       bar = _green;
     } else {
       final s = av.current!;
-      status = 'Reserved until ${av.until}';
-      detail = s.event_name.isNotEmpty
-          ? s.event_name
-          : '${s.course_code} ${s.course_title}'.trim();
+      status = 'Reserved until ${_hm(av.until)}';
+      detail = s.eventName.isNotEmpty
+          ? s.eventName
+          : '${s.courseInfo?['course'] ?? ''} ${s.courseInfo?['title'] ?? ''}'
+          .trim();
       bar = AppColors.dark;
     }
     return Padding(
@@ -605,7 +589,7 @@ class _FindRoomPageState extends State<FindRoomPage> {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                                 fontSize: 13, color: AppColors.dark)),
-                      Text('${room.building_name} · ${room.capacity} seats',
+                      Text('${room.building} · ${room.capacity} seats',
                           style: const TextStyle(
                               fontSize: 13, color: AppColors.grey)),
                     ],

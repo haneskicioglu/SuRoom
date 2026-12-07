@@ -24,32 +24,38 @@ class _CampusActivitiesScreenState extends State<CampusActivitiesScreen> {
   late final Future<List<CampusEvent>> _future =
   EventService.fetchUpcomingEvents();
 
+  // Türkiye sabit UTC+3 (EventService ile aynı)
   DateTime get _today {
-    final n = DateTime.now();
-    return DateTime(n.year, n.month, n.day);
+    final t = DateTime.now().toUtc().add(const Duration(hours: 3));
+    return DateTime(t.year, t.month, t.day);
   }
+
+  DateTime _date(CampusEvent e) => EventService.nextDate(e) ?? _today;
+
+  String _hm(String t) => t.length >= 5 ? t.substring(0, 5) : t;
+
+  String _room(CampusEvent e) => '${e.building} ${e.roomcode}';
 
   List<CampusEvent> _shown(List<CampusEvent> all) {
     final t = _today;
     final weekEnd = t.add(const Duration(days: 7));
-    bool sameDay(DateTime d) =>
-        d.year == t.year && d.month == t.month && d.day == t.day;
-    final dayOnly = (DateTime d) => DateTime(d.year, d.month, d.day);
-
     return all.where((e) {
-      if (_filter == 1) return sameDay(e.date);
-      if (_filter == 2) return dayOnly(e.date).isBefore(weekEnd);
+      final d = _date(e);
+      if (_filter == 1) return d == t;
+      if (_filter == 2) return d.isBefore(weekEnd);
       return true;
     }).toList();
   }
+
   String _badge(CampusEvent e) {
-    if (e.date == _today) return 'TODAY';
-    if (e.date.isBefore(_today.add(const Duration(days: 7)))) return 'THIS WEEK';
+    final d = _date(e);
+    if (d == _today) return 'TODAY';
+    if (d.isBefore(_today.add(const Duration(days: 7)))) return 'THIS WEEK';
     return 'UPCOMING';
   }
 
-  String _day(CampusEvent e) => e.date.day.toString().padLeft(2, '0');
-  String _month(CampusEvent e) => _months[e.date.month - 1];
+  String _day(CampusEvent e) => _date(e).day.toString().padLeft(2, '0');
+  String _month(CampusEvent e) => _months[_date(e).month - 1];
 
   Widget _message(String text) {
     return Padding(
@@ -113,7 +119,7 @@ class _CampusActivitiesScreenState extends State<CampusActivitiesScreen> {
             ],
           ),
           Text(
-            e.name,
+            e.eventName,
             style: const TextStyle(
               fontSize: 30,
               height: 1.2,
@@ -122,8 +128,8 @@ class _CampusActivitiesScreenState extends State<CampusActivitiesScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          if (e.contactName.isNotEmpty)
-            Text(e.contactName,
+          if (e.occupier.isNotEmpty)
+            Text(e.occupier,
                 style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -132,7 +138,7 @@ class _CampusActivitiesScreenState extends State<CampusActivitiesScreen> {
           Row(
             children: [
               Expanded(
-                child: Text('${e.beginTime} · ${e.roomName}',
+                child: Text('${_hm(e.startTime)} · ${_room(e)}',
                     style:
                     const TextStyle(fontSize: 12, color: Colors.white70)),
               ),
@@ -174,18 +180,19 @@ class _CampusActivitiesScreenState extends State<CampusActivitiesScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(e.name,
+                Text(e.eventName,
                     style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
                         color: AppColors.dark)),
                 const SizedBox(height: 6),
-                Text('${e.beginTime} – ${e.endTime} · ${e.roomName}',
+                Text(
+                    '${_hm(e.startTime)} – ${_hm(e.endTime)} · ${_room(e)}',
                     style: const TextStyle(
                         fontSize: 12, color: AppColors.grey)),
-                if (e.contactName.isNotEmpty) ...[
+                if (e.occupier.isNotEmpty) ...[
                   const SizedBox(height: 2),
-                  Text(e.contactName,
+                  Text(e.occupier,
                       style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -231,7 +238,6 @@ class _CampusActivitiesScreenState extends State<CampusActivitiesScreen> {
         builder: (context, snap) {
           final loading = snap.connectionState != ConnectionState.done;
           final shown = snap.hasData ? _shown(snap.data!) : <CampusEvent>[];
-          print('FILTER $_filter: ${shown.length} / ${snap.data?.length} | dates: ${snap.data?.map((e) => e.date.toString().substring(0, 10)).toSet().toList()}');
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
             children: [
@@ -243,7 +249,6 @@ class _CampusActivitiesScreenState extends State<CampusActivitiesScreen> {
                     color: AppColors.dark),
               ),
               const SizedBox(height: 18),
-
               Row(
                 children: List.generate(_filters.length, (i) {
                   final selected = i == _filter;
@@ -251,10 +256,7 @@ class _CampusActivitiesScreenState extends State<CampusActivitiesScreen> {
                     child: Padding(
                       padding: EdgeInsets.only(right: i < 2 ? 12 : 0),
                       child: GestureDetector(
-                        onTap: () {
-                          print('TIK $i');
-                          setState(() => _filter = i);
-                        },
+                        onTap: () => setState(() => _filter = i),
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 10),
                           alignment: Alignment.center,
@@ -277,7 +279,6 @@ class _CampusActivitiesScreenState extends State<CampusActivitiesScreen> {
                 }),
               ),
               const SizedBox(height: 20),
-
               if (loading)
                 _message('Loading events…')
               else if (snap.hasError)

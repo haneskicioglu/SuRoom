@@ -1,73 +1,103 @@
 class Schedule {
-  final String type;
-  final String term;
-  final String crn;
-  final String start_date;
-  final String end_date;
-  final String begin_time;
-  final String end_time;
-  final String day_code;
-  final String day;
-  final String course_code;
-  final String course_title;
-  final List<String> instructors;
-  final String event_name;
-  final String contact_name;
+  final String id;
+  final String building;
+  final String roomcode;
+  final int isCourse;
+  final int isRepeat;
+  final String startRepeat;
+  final String endRepeat;
+  final String repeatDays;
+  final String startTime;
+  final String endTime;
+  final Map<String, dynamic>? courseInfo;
+  final String eventName;
+  final String occupier;
+  final String? additionalInfo;
+  final Map<String, dynamic>? club;
+  final int clubEvent;
+  final bool currentlyHappening;
+  final String? until;
 
   Schedule({
-    required this.type,
-    required this.term,
-    required this.crn,
-    required this.start_date,
-    required this.end_date,
-    required this.begin_time,
-    required this.end_time,
-    required this.day_code,
-    required this.day,
-    required this.course_code,
-    required this.course_title,
-    required this.instructors,
-    required this.event_name,
-    required this.contact_name,
+    required this.id,
+    required this.building,
+    required this.roomcode,
+    required this.isCourse,
+    required this.isRepeat,
+    required this.startRepeat,
+    required this.endRepeat,
+    required this.repeatDays,
+    required this.startTime,
+    required this.endTime,
+    this.courseInfo,
+    required this.eventName,
+    required this.occupier,
+    this.additionalInfo,
+    this.club,
+    required this.clubEvent,
+    this.currentlyHappening = false,
+    this.until,
   });
+
+  // ---- Eski adlar için köprüler (salt okunur, JSON alanlarından türetilir) ----
+  String get type => isCourse == 1 ? 'course' : 'event';
+  String get event_name => eventName;
+  String get begin_time => startTime;
+  String get end_time => endTime;
+  String get start_date => startRepeat;
+  String get end_date => endRepeat;
+  String get contact_name => occupier;
+  String get course_code => (courseInfo?['course'] ?? '').toString();
+  String get course_title => (courseInfo?['title'] ?? '').toString();
+  List<String> get instructors =>
+      (courseInfo?['instructors'] as List? ?? [])
+          .map((e) => e.toString())
+          .toList();
+
 
   factory Schedule.fromJson(Map<String, dynamic> json) {
     return Schedule(
-      type: json['type'] ?? '',
-      term: json['term'] ?? '',
-      crn: json['crn'] ?? 0,
-      start_date: json['start_date'] ?? '',
-      end_date: json['end_date'] ?? '',
-      begin_time: json['begin_time'] ?? '',
-      end_time: json['end_time'] ?? '',
-      day_code: json['day_code'] ?? '',
-      day: json['day'] ?? '',
-      course_code: json['course_code'] ?? '',
-      course_title: json['course_title'] ?? '',
-      instructors: (json['instructors'] as List? ?? [])
-          .map((i) => i is Map ? (i['name'] ?? '').toString() : i.toString())
-          .toList(),
-      event_name: json['event_name'] ?? '',
-      contact_name: json['contact_name'] ?? '',
+      id: (json['id'] ?? '').toString(),
+      building: json['building'] ?? '',
+      roomcode: json['roomcode'] ?? '',
+      isCourse: (json['isCourse'] as num?)?.toInt() ?? 0,
+      isRepeat: (json['isRepeat'] as num?)?.toInt() ?? 0,
+      startRepeat: json['startRepeat'] ?? '',
+      endRepeat: json['endRepeat'] ?? '',
+      repeatDays: json['repeatDays'] ?? '',
+      startTime: json['startTime'] ?? '',
+      endTime: json['endTime'] ?? '',
+      courseInfo: json['courseInfo'] as Map<String, dynamic>?,
+      eventName: json['eventName'] ?? '',
+      occupier: json['occupier'] ?? '',
+      additionalInfo: json['additionalInfo']?.toString(),
+      club: json['club'] as Map<String, dynamic>?,
+      clubEvent: (json['clubEvent'] as num?)?.toInt() ?? 0,
+      currentlyHappening: json['currentlyHappening'] ?? false,
+      until: json['until']?.toString(),
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
-      'type': type,
-      'term': term,
-      'crn': crn,
-      'start_date': start_date,
-      'end_date': end_date,
-      'begin_time': begin_time,
-      'end_time': end_time,
-      'day_code': day_code,
-      'day': day,
-      'course_code': course_code,
-      'course_title': course_title,
-      'instructors': instructors,
-      'event_name': event_name,
-      'contact_name': contact_name,
+      'id': id,
+      'building': building,
+      'roomcode': roomcode,
+      'isCourse': isCourse,
+      'isRepeat': isRepeat,
+      'startRepeat': startRepeat,
+      'endRepeat': endRepeat,
+      'repeatDays': repeatDays,
+      'startTime': startTime,
+      'endTime': endTime,
+      'courseInfo': courseInfo,
+      'eventName': eventName,
+      'occupier': occupier,
+      'additionalInfo': additionalInfo,
+      'club': club,
+      'clubEvent': clubEvent,
+      'currentlyHappening': currentlyHappening,
+      'until': until,
     };
   }
 }

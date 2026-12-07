@@ -23,18 +23,26 @@ class _RoomScheduleScreenState extends State<RoomScheduleScreen> {
   Future<List<Schedule>>? _future;
   Room? _room;
 
+  void _load() {
+    final room = _room;
+    if (room == null) return;
+    _future = ScheduleService.fetchSchedules(
+      buildingCode: room.building,
+      roomCode: room.code,
+      date: _selectedDate,
+    );
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
 
     final args = ModalRoute.of(context)?.settings.arguments;
-    final room = (args is Map && args['room'] is Room) ? args['room'] as Room : null;
+    final room =
+    (args is Map && args['room'] is Room) ? args['room'] as Room : null;
     if (room != null && _future == null) {
       _room = room;
-      _future = ScheduleService.fetchSchedules(
-        buildingCode: room.building,
-        roomCode: room.code,
-      );
+      _load();
     }
   }
 
@@ -61,6 +69,7 @@ class _RoomScheduleScreenState extends State<RoomScheduleScreen> {
         _selectedDate.month,
         _selectedDate.day + days,
       );
+      _load();
     });
   }
 
@@ -74,7 +83,6 @@ class _RoomScheduleScreenState extends State<RoomScheduleScreen> {
     final hours = h == 1 ? '1 hour' : '$h hours';
     return m == 0 ? hours : '$hours $m min';
   }
-
 
   List<(String, String, String, String, String)> _rows(List<Schedule> all) {
     final bookings = <(int, int, Schedule)>[];
@@ -202,7 +210,9 @@ class _RoomScheduleScreenState extends State<RoomScheduleScreen> {
           future: _future,
           builder: (context, snap) {
             final loading = snap.connectionState != ConnectionState.done;
-            final rows = snap.hasData ? _rows(snap.data!) : const <(String, String, String, String, String)>[];
+            final rows = snap.hasData
+                ? _rows(snap.data!)
+                : const <(String, String, String, String, String)>[];
 
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),

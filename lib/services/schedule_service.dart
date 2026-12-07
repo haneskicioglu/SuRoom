@@ -4,65 +4,62 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/schedule.dart';
 
 class ScheduleService {
-  static const String _baseUrl = 'https://suis.sabanciuniv.edu/prod/sis_api.room_schedule_service.api_get_room_schedule?p_building_code=FMAN&p_room_code=G098';
-
-  static const String _username = 'REDACTED';
-  static const String _password = 'REDACTED';
+  static const String _host = 'https://suroom.youcantdrop.com';
   static const _cacheTime = Duration(minutes: 30);
 
   static final Map<String, (DateTime, List<Schedule>)> _memory = {};
 
+  static String _dateStr(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-'
+          '${d.month.toString().padLeft(2, '0')}-'
+          '${d.day.toString().padLeft(2, '0')}';
+
+
   static Future<List<Schedule>> fetchSchedules({
     required String buildingCode,
     required String roomCode,
+    required DateTime date,
   }) async {
-    final key = '$buildingCode $roomCode';
+    final day = _dateStr(date);
+    final key = '$buildingCode $roomCode $day';
     final now = DateTime.now();
-
 
     final mem = _memory[key];
     if (mem != null && now.difference(mem.$1) < _cacheTime) return mem.$2;
 
-
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString('schedule_$key');
     if (saved != null) {
-      final data = jsonDecode(saved) as Map<String, dynamic>;
-      final time = DateTime.parse(data['time']);
-      if (now.difference(time) < _cacheTime) {
-        final list = (data['items'] as List)
-            .map((j) => Schedule.fromJson(j as Map<String, dynamic>))
-            .toList();
-        _memory[key] = (time, list);
-        return list;
+      try {
+        final data = jsonDecode(saved) as Map<String, dynamic>;
+        final time = DateTime.parse(data['time'] as String);
+        if (now.difference(time) < _cacheTime) {
+          final list = (data['items'] as List)
+              .map((j) => Schedule.fromJson(j as Map<String, dynamic>))
+              .toList();
+          _memory[key] = (time, list);
+          return list;
+        }
+      } catch (_) {
+        await prefs.remove('schedule_$key');
       }
     }
 
-
-    final url = Uri.parse(_baseUrl).replace(queryParameters: {
-      'p_building_code': buildingCode,
-      'p_room_code': roomCode,
-    });
-    final auth = base64Encode(utf8.encode('$_username:$_password'));
-    print('AUTH CHECK user=${_username.length} pass=${_password.length}');
-    final response = await http.get(url, headers: {'Authorization': 'Basic $auth'});
+    final url = Uri.parse('$_host/schedule/'
+        '${Uri.encodeComponent(buildingCode)}/'
+        '${Uri.encodeComponent(roomCode)}/$day');
+    final response = await http.get(url);
 
     if (response.statusCode != 200) {
       throw Exception('Schedules could not be loaded: ${response.statusCode}');
     }
 
-
-    final fixedBody = response.body.replaceAllMapped(
-      RegExp(r'"contact_name":\s*(?!null\b|")([^,}\]]*)'),
-          (m) => '"contact_name":"${m[1]!.trim()}"',
-    );
-    final decoded = jsonDecode(fixedBody);
-
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
     List<dynamic> raw;
     if (decoded is List) {
       raw = decoded;
     } else if (decoded is Map) {
-      raw = decoded.values.firstWhere((v) => v is List, orElse: () => []);
+      raw = decoded.values.firstWhere((v) => v is List, orElse: () => []) as List;
     } else {
       raw = [];
     }
@@ -70,7 +67,6 @@ class ScheduleService {
     final schedules = raw
         .map((item) => Schedule.fromJson(item as Map<String, dynamic>))
         .toList();
-
 
     _memory[key] = (now, schedules);
     await prefs.setString(
