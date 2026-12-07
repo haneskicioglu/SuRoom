@@ -58,11 +58,12 @@ CREATE TABLE IF NOT EXISTS `claim` (
 
 
 CREATE TABLE IF NOT EXISTS `clubs` (
-	`code` VARCHAR(255) NOT NULL,
+	`code` VARCHAR(255),
+	`url` VARCHAR(255) NOT NULL,
 	`name` VARCHAR(255) NOT NULL,
 	`logoURL` VARCHAR(255),
 	`hideCode` BOOLEAN NOT NULL DEFAULT FALSE,
-	PRIMARY KEY(`code`)
+	PRIMARY KEY(`url`)
 );
 
 
@@ -101,11 +102,12 @@ CREATE TABLE IF NOT EXISTS `hardcodedRoom` (
 
 
 CREATE TABLE IF NOT EXISTS `hardcodedClub` (
-	`code` VARCHAR(255) NOT NULL,
+	`url` VARCHAR(255) NOT NULL,
+	`code` VARCHAR(255),
 	`name` VARCHAR(255),
-	`logoURL` JSON,
+	`logoURL` VARCHAR(255),
 	`hideCode` BOOLEAN NOT NULL DEFAULT FALSE,
-	PRIMARY KEY(`code`)
+	PRIMARY KEY(`url`)
 );
 
 
@@ -128,7 +130,7 @@ FOREIGN KEY (`building`, `roomcode`)
 REFERENCES `room` (`building`, `code`)
 ON UPDATE CASCADE ON DELETE CASCADE,
 ADD CONSTRAINT `fk_event_club`
-FOREIGN KEY (`clubCode`) REFERENCES `clubs` (`code`)
+FOREIGN KEY (`clubCode`) REFERENCES `clubs` (`url`)
 ON UPDATE CASCADE ON DELETE SET NULL;
 
 ALTER TABLE `claim`
@@ -142,7 +144,7 @@ ON UPDATE CASCADE ON DELETE CASCADE;
 
 ALTER TABLE `club_memberships`
 ADD CONSTRAINT `fk_membership_club`
-FOREIGN KEY (`club`) REFERENCES `clubs` (`code`)
+FOREIGN KEY (`club`) REFERENCES `clubs` (`url`)
 ON UPDATE CASCADE ON DELETE CASCADE,
 ADD CONSTRAINT `fk_membership_user`
 FOREIGN KEY (`email`) REFERENCES `user` (`email`)
@@ -150,7 +152,7 @@ ON UPDATE CASCADE ON DELETE CASCADE;
 
 ALTER TABLE `user`
 ADD CONSTRAINT `fk_user_preferred_club`
-FOREIGN KEY (`preferredClub`) REFERENCES `clubs` (`code`)
+FOREIGN KEY (`preferredClub`) REFERENCES `clubs` (`url`)
 ON UPDATE CASCADE ON DELETE SET NULL;
 
 ALTER TABLE `hardcodedBuilding`
@@ -166,13 +168,31 @@ ON UPDATE CASCADE ON DELETE NO ACTION;
 
 ALTER TABLE `hardcodedClub`
 ADD CONSTRAINT `fk_hardcoded_club`
-FOREIGN KEY (`code`) REFERENCES `clubs` (`code`)
+FOREIGN KEY (`url`) REFERENCES `clubs` (`url`)
 ON UPDATE CASCADE ON DELETE NO ACTION;
 
 ALTER TABLE `session`
 ADD CONSTRAINT `fk_session_user`
 FOREIGN KEY (`user`) REFERENCES `user` (`email`)
 ON UPDATE CASCADE ON DELETE CASCADE;
+
+
+INSERT INTO `hardcodedClub` (`url`, `code`, `name`, `logoURL`, `hideCode`) VALUES
+('/en/clubs/economics-and-management-club', 'EİK', NULL, NULL, FALSE),
+('/en/clubs/game-development-club', 'SUOG', NULL, NULL, FALSE),
+('/en/clubs/horseback-riding-club', 'SUHORSE', NULL, NULL, FALSE),
+('/en/clubs/kai-airtificial-intelligence-and-machine-learning-club', 'kAi', 'Artificial Intelligence and Machine Learning Club', NULL, FALSE),
+('/en/clubs/motor-racing-club', 'SUMRC', NULL, NULL, FALSE),
+('/en/clubs/music-club', 'MÜZİKUS', NULL, NULL, FALSE),
+('/en/clubs/quality-and-efficiency-club', 'KAVEK', NULL, NULL, FALSE),
+('/en/node/55', 'SUMünazara', NULL, NULL, FALSE),
+('/en/node/59', 'TTWC', NULL, NULL, FALSE),
+('/en/node/65', 'SUDOSK', NULL, NULL, FALSE),
+('/en/node/89', 'GGK', NULL, NULL, FALSE),
+('/en/clubs/sabanci-university-effective-altruism-ea', NULL, 'Effective Altruism', NULL, FALSE),
+('/en/clubs/sabanci-university-rocket-club-suroc', NULL, 'Rocket Club', NULL, FALSE),
+('/en/clubs/sabanci-university-rover-club-surover', NULL, 'Rover Club', NULL, FALSE),
+('/en/clubs/sabanci-university-running-club-kosu', NULL, 'Running Club', NULL, FALSE);
 
 GRANT ALL PRIVILEGES ON suroom_db.* TO 'server'@'localhost';
 FLUSH PRIVILEGES;

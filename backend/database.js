@@ -4,6 +4,7 @@ const path = require('path');
 const fetch = require('node-fetch');
 const configPath = path.join(__dirname, './config.json');
 const config = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
+const cheerio = require('cheerio');
 
 let pool;
 try {
@@ -364,6 +365,104 @@ async function fetchEvents() {
   }
 }
 module.exports.fetchEvents = fetchEvents;
+async function fetchClubs() {
+  try {
+    const clubsText = await fetch("https://studentlife.sabanciuniv.edu/en/clubs").then(res => res.text()).catch(err => console.error(err));
+    const $ = cheerio.load(clubsText);
+    const clubs = [];
+    const [overrides] = await pool.promise().execute('SELECT * FROM hardcodedClub');
+    const overrideMap = {};
+    for (const row of overrides) {
+      overrideMap[row.url] = {};
+      if (row.code) overrideMap[row.url].code = row.code;
+      if (row.url) overrideMap[row.url].url = row.url;
+      if (row.logoURL) overrideMap[row.url].icon = row.logoURL;
+      if (row.name) overrideMap[row.url].name = row.name;
+      if (row.hideCode) overrideMap[row.url].hideCode = row.hideCode;
+    }
+    $('.clubs').find('.person-item').each((i, el) => {
+      const clubName = $(el).find('.primary').text().trim();
+      const clubURL = $(el).find(".primary").eq(0).find('a').attr('href').trim();
+      const clubAmblem = "https://studentlife.sabanciuniv.edu" + $(el).find('img').attr('src');
+      const code = (clubName.includes("(") && clubName.includes(")")) ? clubName.split("(")[1].split(")")[0] : null;
+      const rawName = (code) ? clubName.split("(")[0].trim() : clubName;
+      const clubData = {
+        name: rawName,
+        code: code,
+        url: clubURL,
+        icon: clubAmblem,
+        hideCode: 0
+      };
+      if (overrideMap[clubURL]) {
+        if (overrideMap[clubURL].name) clubData.name = overrideMap[clubURL].name;
+        if (overrideMap[clubURL].code) clubData.code = overrideMap[clubURL].code;
+        if (overrideMap[clubURL].icon) clubData.icon = overrideMap[clubURL].icon;
+        if (overrideMap[clubURL].url) clubData.url = overrideMap[clubURL].url;
+        if (overrideMap[clubURL].hideCode) clubData.hideCode = overrideMap[clubURL].hideCode;
+      }
+      clubs.push(clubData);
+    });
+    const [existingClubs] = await pool.promise().execute('SELECT * FROM clubs');
+    const existingUrls = new Set(existingClubs.map(club => club.url));
+    const newClubs = clubs.filter(club => !existingUrls.has(club.url));
+    const connection = await pool.promise().getConnection();
+    try {
+      await connection.beginTransaction();
+      if (newClubs.length > 0) {
+        const addValues = newClubs.map(club => [club.code, club.url, club.name, club.icon, club.hideCode ?? false]);
+        await connection.execute('INSERT INTO clubs (code, url, name, logoURL, hideCode) VALUES ' + addValues.map(() => '(?, ?, ?, ?, ?)').join(', '), addValues.flat());
+      }
+      const toBeUpdatedClubs = clubs.filter(club => existingUrls.has(club.url));
+      let updatedCount = 0;
+      for (const club of toBeUpdatedClubs) {
+        const existingClub = existingClubs.find(c => c.url === club.url);
+        if (!existingClub) continue;
+        const updates = [];
+        const updateValues = [];
+        if (club.code !== existingClub.code) {
+          updates.push('code = ?');
+          updateValues.push(club.code);
+        }
+        if (club.name !== existingClub.name) {
+          updates.push('name = ?');
+          updateValues.push(club.name);
+        }
+        if (club.icon !== existingClub.logoURL) {
+          updates.push('logoURL = ?');
+          updateValues.push(club.icon);
+        }
+        if (club.hideCode !== existingClub.hideCode || (club.hideCode === undefined && existingClub.hideCode !== false)) {
+          updates.push('hideCode = ?');
+          updateValues.push(club.hideCode ?? false);
+        }
+        if (updates.length > 0) {
+          updatedCount++;
+          await connection.execute(`UPDATE clubs SET ${updates.join(', ')} WHERE url = ?`, [...updateValues, club.url]);
+        }
+      }
+      const toBeRemovedClubs = existingClubs.filter(club => !clubs.some(c => c.url === club.url));
+      if (toBeRemovedClubs.length > 0) {
+        const removeValues = toBeRemovedClubs.map(club => club.url);
+        await connection.execute('DELETE FROM clubs WHERE ' + removeValues.map(() => 'url = ?').join(' OR '), removeValues);
+      }
+      await connection.commit();
+      return { s: true, clubsAdded: newClubs.length, clubsUpdated: updatedCount, clubsRemoved: toBeRemovedClubs.length };
+    }
+    catch (error) {
+      await connection.rollback();
+      console.error('Error updating clubs in database:', error.message);
+      return { s: false, e: error.message, details: error.stack };
+    }
+    finally {
+      await connection.release();
+    }
+  }
+  catch (error) {
+    console.error('Error fetching clubs:', error.message);
+    return { s: false, e: error.message, details: error.stack };
+  }
+}
+module.exports.fetchClubs = fetchClubs;
 async function getAllRooms() {
   const [rows] = await pool.promise().execute('SELECT room.*, building.name AS building_name FROM room, building WHERE room.building = building.building');
   return rows;
