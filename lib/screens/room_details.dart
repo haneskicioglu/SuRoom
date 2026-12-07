@@ -293,6 +293,12 @@ class RoomDetails extends StatelessWidget {
                                       fontSize: 32,
                                       fontWeight: FontWeight.w800,
                                       color: AppColors.cream)),
+                              CustomButton(text: "360°", onPressed: () {
+                                Navigator.pushNamed(context, '/tour_screen', arguments: {
+                                  'url': room.tourURL,
+                                  'title': _roomName(room),
+                                });
+                              }, fontSize: 18)
                             ]),
                         Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
