@@ -271,19 +271,27 @@ class _SearchPageContentState extends State<_SearchPageContent> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          Text(
+                            roomName(room),
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.dark,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
                           Expanded(
-                            child: Text(
-                              roomName(room),
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.dark,
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Wrap(
+                                spacing: 4,
+                                runSpacing: 6,
+                                children: facilityIcons,
                               ),
                             ),
                           ),
-                          Row(children: facilityIcons),
-                          const SizedBox(width: 5),
                           const Icon(
                             Icons.chevron_right,
                             size: 25,
@@ -291,7 +299,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 13),
+                      const SizedBox(height: 10),
                       Text(
                         availabilityText(room),
                         style: const TextStyle(
