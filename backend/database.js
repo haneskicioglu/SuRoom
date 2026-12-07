@@ -675,7 +675,7 @@ async function searchEvents(building, roomcode, startDate, endDate, isClubEvent 
       params.push(...daysInRange);
     }
   }
-  if (isClubEvent === true) {
+  if (isClubEvent) {
     conditions.push('clubCode IS NOT NULL');
   }
 
