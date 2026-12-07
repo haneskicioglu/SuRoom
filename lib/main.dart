@@ -12,6 +12,7 @@ import 'screens/building_page.dart';
 import 'screens/map_page.dart';
 import 'screens/login.dart';
 import 'screens/nearest_room.dart';
+import 'screens/tour_screen.dart';
 //import 'screens/sensor_debug.dart';
 
 void main() {
@@ -44,6 +45,7 @@ class SuRoomApp extends StatelessWidget {
         '/building_map' : (context) => const BuildingMap(),
         '/nearest_room' : (context) => const FindRoomPage(),
         '/room_schedule' : (context) => const RoomScheduleScreen(),
+        '/tour_screen' : (context) => const WebPageScreen(),
         //'/sensor_debug': (context) => const SensorDebugScreen(),
       }
     );
