@@ -2,11 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app_colors.dart';
+import '../theme_controller.dart';
 import '../models/room.dart';
 import '../models/room_availability.dart';
 import '../models/schedule.dart';
 import '../services/schedule_service.dart';
 import 'claim_form.dart';
+
+
+bool get _d => ThemeController.isDark.value;
+Color get _headerBg => _d ? const Color(0xFF395E67) : AppColors.teal;
+Color get _freeBg => _d ? const Color(0xFF39564A) : AppColors.teal;
+Color get _unknownBg => _d ? const Color(0xFF2A2A2A) : AppColors.dark;
+Color get _eventBg => AppColors.red;
+Color get _classBg => _d ? const Color(0xFFBC50B2) : AppColors.red;
+Color get _examBg => _d ? const Color(0xFF6F49C4) : AppColors.red;
+Color get _previewBg => _d ? const Color(0xFF2A453A) : AppColors.cream;
+Color get _slotFreeBg => _d ? const Color(0xFF395E67) : AppColors.teal;
 
 String _roomName(Room r) => '${r.building} ${r.code}';
 
@@ -32,7 +44,6 @@ int? _floorOf(String roomCode) {
 String _eventTitle(Schedule s) => s.event_name.isNotEmpty
     ? s.event_name
     : '${s.course_code} ${s.course_title}'.trim();
-
 
 bool _isExam(Schedule s) {
   final n = s.event_name.toLowerCase();
@@ -64,16 +75,16 @@ class AvailabilityCard extends StatelessWidget {
   }
 
   Widget _bold(String t) => Text(t,
-      style: const TextStyle(
-          fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.cream));
+      style: TextStyle(
+          fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.onCard));
 
   Widget _normal(String t) => Text(t,
-      style: const TextStyle(
-          fontSize: 16, fontWeight: FontWeight.w400, color: AppColors.cream));
+      style: TextStyle(
+          fontSize: 16, fontWeight: FontWeight.w400, color: AppColors.onCard));
 
   @override
   Widget build(BuildContext context) {
-    Color color = AppColors.dark;
+    Color color = _unknownBg;
     String titleText =
     loading ? 'Checking availability…' : 'Unknown Availability';
     String subtitleText = loading
@@ -83,19 +94,20 @@ class AvailabilityCard extends StatelessWidget {
 
     final av = availability;
     if (av != null && av.isFree) {
-      color = AppColors.teal;
+      color = _freeBg;
       titleText = av.until != null
           ? 'Available until ${_hm(av.until)}'
           : 'Available for the rest of the day';
       subtitleText = 'Please check the room yourself to confirm.';
     } else if (av != null) {
-      color = AppColors.red;
+      color = _eventBg;
       final s = av.current;
       if (s == null) {
         titleText = 'Reserved';
         subtitleText = 'This room is reserved until ${_hm(av.until)}.';
       } else {
         if (s.type == 'course') {
+          color = _classBg;
           titleText = 'Class in Progress';
           eventContainer.add(_eventBox(AppColors.brightGreen, [
             _bold(_eventTitle(s)),
@@ -103,6 +115,7 @@ class AvailabilityCard extends StatelessWidget {
               _normal('Instructed by ${s.instructors.join(', ')}'),
           ]));
         } else if (_isExam(s)) {
+          color = _examBg;
           titleText = 'Exam in Progress';
           eventContainer.add(_eventBox(AppColors.darkRed, [
             _bold(_eventTitle(s)),
@@ -131,16 +144,16 @@ class AvailabilityCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(titleText,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
-                      color: AppColors.cream)),
+                      color: AppColors.onCard)),
               ...eventContainer,
               Text(subtitleText,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w400,
-                      color: AppColors.cream)),
+                      color: AppColors.onCard)),
             ]));
   }
 }
@@ -156,8 +169,8 @@ class RoomDetails extends StatelessWidget {
       surfaceTintColor: AppColors.blue_background,
       systemOverlayStyle: SystemUiOverlayStyle(
         statusBarColor: AppColors.blue_background,
-        statusBarIconBrightness: Brightness.dark,
-        statusBarBrightness: Brightness.light,
+        statusBarIconBrightness: _d ? Brightness.light : Brightness.dark,
+        statusBarBrightness: _d ? Brightness.dark : Brightness.light,
       ),
       title: Text(
         'Room Details',
@@ -184,7 +197,7 @@ class RoomDetails extends StatelessWidget {
     if (room == null) {
       return Scaffold(
         appBar: myBar,
-        body: Center(child: Text('Room not found')),
+        body: const Center(child: Text('Room not found')),
       );
     }
 
@@ -192,9 +205,13 @@ class RoomDetails extends StatelessWidget {
     final List<RoomAttribute> columnTwo = [];
     bool firstColumn = false;
 
+    columnOne.add(const RoomAttribute(
+        name: "",
+        icon: RoomAttributeIcon(svg: "assets/icons/people.svg")));
+    columnOne.removeLast();
     columnOne.add(RoomAttribute(
         name: "${room.capacity} Seats",
-        icon: RoomAttributeIcon(svg: "assets/icons/people.svg")));
+        icon: const RoomAttributeIcon(svg: "assets/icons/people.svg")));
     for (var attribute in room.attributes) {
       if (AttributeTags.attributeWidgets.containsKey(attribute)) {
         final attr = AttributeTags.attributeWidgets[attribute]!;
@@ -245,16 +262,16 @@ class RoomDetails extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text('In this room? Claim it!',
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 22,
                               fontWeight: FontWeight.w800,
-                              color: AppColors.cream)),
+                              color: AppColors.onCard)),
                       Text(
                           'If you are currently in this room, you can claim it to let other students know that it is occupied.',
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w500,
-                              color: AppColors.cream)),
+                              color: AppColors.onCard)),
                       CustomButton(
                           text: 'Claim This Room',
                           onPressed: () => Navigator.push(
@@ -274,31 +291,36 @@ class RoomDetails extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
                   decoration: BoxDecoration(
-                    color: AppColors.teal,
+                    color: _headerBg,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(room.category,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w500,
-                                color: AppColors.cream)),
+                                color: AppColors.onCard)),
                         Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(_roomName(room),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       fontSize: 32,
                                       fontWeight: FontWeight.w800,
-                                      color: AppColors.cream)),
-                              CustomButton(text: "360°", onPressed: () {
-                                Navigator.pushNamed(context, '/tour_screen', arguments: {
-                                  'url': room.tourURL,
-                                  'title': _roomName(room),
-                                });
-                              }, fontSize: 18)
+                                      color: AppColors.onCard)),
+                              CustomButton(
+                                  text: "360°",
+                                  onPressed: () {
+                                    Navigator.pushNamed(
+                                        context, '/tour_screen',
+                                        arguments: {
+                                          'url': room.tourURL,
+                                          'title': _roomName(room),
+                                        });
+                                  },
+                                  fontSize: 18)
                             ]),
                         Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -319,7 +341,7 @@ class RoomDetails extends StatelessWidget {
                             ]),
                       ]),
                 ),
-                SizedBox(height: 10),
+                const SizedBox(height: 10),
                 Container(
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
                     decoration: BoxDecoration(
@@ -331,24 +353,24 @@ class RoomDetails extends StatelessWidget {
                         children: [
                           Icon(Icons.location_on_outlined,
                               size: 24, color: AppColors.teal),
-                          SizedBox(width: 5),
+                          const SizedBox(width: 5),
                           Expanded(
                             child: Text(locationText,
-                                style: const TextStyle(
+                                style: TextStyle(
                                     fontSize: 18,
                                     fontWeight: FontWeight.w500,
                                     color: AppColors.dark)),
                           )
                         ])),
-                SizedBox(height: 10),
+                const SizedBox(height: 10),
                 AvailabilityCard(availability: av, loading: loading),
-                SizedBox(height: 10),
+                const SizedBox(height: 10),
                 _RoomAvailabilityPreview(
                   room: room,
                   schedules: schedules ?? const [],
                   loading: loading,
                 ),
-                SizedBox(height: 10),
+                const SizedBox(height: 10),
                 ...extraDetails
               ]);
         },
@@ -368,8 +390,8 @@ class _RoomAvailabilityPreview extends StatelessWidget {
     required this.loading,
   });
 
-  static const _dayStart = 8 * 60; // 08:00
-  static const _dayEnd = 22 * 60; // 22:00
+  static const _dayStart = 8 * 60;
+  static const _dayEnd = 22 * 60;
   static const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   static const _months = [
     'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -415,7 +437,7 @@ class _RoomAvailabilityPreview extends StatelessWidget {
     final slots = loading ? <(String, String, bool)>[] : _slots();
 
     return Material(
-      color: AppColors.cream,
+      color: _previewBg,
       borderRadius: BorderRadius.circular(8),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -425,7 +447,7 @@ class _RoomAvailabilityPreview extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Room availability',
+              Text('Room availability',
                   style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w700,
@@ -434,12 +456,12 @@ class _RoomAvailabilityPreview extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(dateText,
-                        style: const TextStyle(
-                            fontSize: 15, color: AppColors.grey)),
+                        style:
+                        TextStyle(fontSize: 15, color: AppColors.grey)),
                   ),
                   TextButton(
                     onPressed: () => _openSchedule(context),
-                    child: const Text('View day →',
+                    child: Text('View day →',
                         style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
@@ -449,10 +471,10 @@ class _RoomAvailabilityPreview extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               if (loading)
-                const Text('Loading…',
+                Text('Loading…',
                     style: TextStyle(fontSize: 16, color: AppColors.grey))
               else if (slots.isEmpty)
-                const Text('No more slots today.',
+                Text('No more slots today.',
                     style: TextStyle(fontSize: 16, color: AppColors.grey)),
               Column(
                 children: slots.map((slot) {
@@ -462,7 +484,7 @@ class _RoomAvailabilityPreview extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 16, vertical: 12),
                     decoration: BoxDecoration(
-                      color: available ? AppColors.teal : Colors.transparent,
+                      color: available ? _slotFreeBg : Colors.transparent,
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Row(
@@ -473,12 +495,12 @@ class _RoomAvailabilityPreview extends StatelessWidget {
                                   fontSize: 16,
                                   fontWeight: FontWeight.w500,
                                   color: available
-                                      ? AppColors.cream
+                                      ? AppColors.onCard
                                       : AppColors.dark)),
                         ),
                         if (available)
-                          const Padding(
-                            padding: EdgeInsets.only(right: 8),
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
                             child: Icon(Icons.check,
                                 size: 18, color: AppColors.lime),
                           ),
@@ -489,7 +511,7 @@ class _RoomAvailabilityPreview extends StatelessWidget {
                                     ? FontWeight.w600
                                     : FontWeight.w400,
                                 color: available
-                                    ? AppColors.cream
+                                    ? AppColors.onCard
                                     : AppColors.grey)),
                       ],
                     ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app_colors.dart';
+import '../theme_controller.dart';
 
 class NotificationsScreen extends StatelessWidget {
   const NotificationsScreen({super.key});
@@ -17,6 +18,8 @@ class NotificationsScreen extends StatelessWidget {
     'FENS G032 has no recorded activity going on right now'),
   ];
 
+  bool get _d => ThemeController.isDark.value;
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -27,29 +30,27 @@ class NotificationsScreen extends StatelessWidget {
         surfaceTintColor: AppColors.blue_background,
         systemOverlayStyle: SystemUiOverlayStyle(
           statusBarColor: AppColors.blue_background,
-          statusBarIconBrightness: Brightness.dark,
-          statusBarBrightness: Brightness.light,
-        ),title: const Text(
-            'Notifications',
-            style: TextStyle(
-              fontSize: 30,
-              fontWeight: FontWeight.w700,
-              color: AppColors.dark,
-            ),
+          statusBarIconBrightness: _d ? Brightness.light : Brightness.dark,
+          statusBarBrightness: _d ? Brightness.dark : Brightness.light,
+        ),
+        title: Text(
+          'Notifications',
+          style: TextStyle(
+            fontSize: 30,
+            fontWeight: FontWeight.w700,
+            color: AppColors.dark,
           ),
+        ),
         leading: Row(
           children: [
             IconButton(
-              icon: const Icon(Icons.arrow_back_ios_new,
+              icon: Icon(Icons.arrow_back_ios_new,
                   color: AppColors.dark, size: 22),
               onPressed: () => Navigator.pop(context),
             ),
           ],
         ),
-
-        ),
-
-
+      ),
       body: ListView.separated(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
         itemCount: _items.length,
@@ -66,14 +67,16 @@ class NotificationsScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
                         color: AppColors.teal)),
                 const SizedBox(height: 14),
                 Text(body,
-                    style: const TextStyle(
-                        fontSize: 18, height: 1.3, color: Colors.black)),
+                    style: TextStyle(
+                        fontSize: 18,
+                        height: 1.3,
+                        color: _d ? Colors.white : Colors.black)),
               ],
             ),
           );

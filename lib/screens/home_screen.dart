@@ -2,12 +2,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app_colors.dart';
+import '../theme_controller.dart';
 import '../models/campus_event.dart';
 import '../services/event_service.dart';
 import 'bottom_navigation.dart';
 import 'search_room_page.dart';
 import 'my_account_page.dart';
 import 'map_page.dart';
+
+
+bool get _d => ThemeController.isDark.value;
+Color get _appBarBg => _d ? const Color(0xFF2A2A2A) : Colors.white;
+Color get _logoRM => _d ? const Color(0xFF40827B) : AppColors.teal;
+Color get _logoOO => _d ? const Color(0xFF579D49) : AppColors.green;
+Color get _bellBg => _d ? const Color(0xFF9DAF49) : AppColors.lime;
+Color get _bellIcon => _d ? const Color(0xFF40827B) : AppColors.teal;
+Color get _viewAll => _d ? Colors.white : AppColors.lime;
+Color get _eventDate => _d ? Colors.white : AppColors.teal;
+Color get _eventInfo => _d ? Colors.white70 : AppColors.grey;
+Color get _tileIconBg => _d ? const Color(0xFF39564A) : AppColors.teal;
+Color get _mapBg => _d ? const Color(0xFF9DAF49) : AppColors.lime;
+
 
 class HomeScreen extends StatefulWidget {
   final int initialTab;
@@ -23,6 +38,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: _d ? AppColors.blue_background : null,
       appBar: _tab == 0
           ? _buildAppBar(context, (tab) {
         if (tab != null) setState(() => _tab = tab);
@@ -30,9 +46,9 @@ class _HomeScreenState extends State<HomeScreen> {
           : null,
       body: switch (_tab) {
         0 => const _HomeBody(),
-        1 => SearchPage(onBack: () => setState(() => _tab = 0),),
-        2 => MapPage(onBack: () => setState(() => _tab = 0),),
-        3 => Accountpage(onBack: () => setState(() => _tab = 0),),
+        1 => SearchPage(onBack: () => setState(() => _tab = 0)),
+        2 => MapPage(onBack: () => setState(() => _tab = 0)),
+        3 => Accountpage(onBack: () => setState(() => _tab = 0)),
         _ => const _HomeBody(),
       },
       bottomNavigationBar: BottomNav(
@@ -51,8 +67,8 @@ class _HomeBody extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
       children: [
-        _ActivitiesCard(),
-        SizedBox(height: 12),
+        const _ActivitiesCard(),
+        const SizedBox(height: 12),
         _ActionTile(
           icon: Icons.location_on_outlined,
           title: 'Nearest Empty Room',
@@ -61,34 +77,34 @@ class _HomeBody extends StatelessWidget {
             Navigator.pushNamed(context, '/nearest_room'),
           },
         ),
-        SizedBox(height: 12),
+        const SizedBox(height: 12),
         _ActionTile(
             icon: Icons.search,
             title: 'Search Room',
             subtitle: 'Search by room ID or filters',
             onClick: () => {
               Navigator.pushNamed(context, '/search_room_page'),
-            }
-        ),
-        SizedBox(height: 16),
-        _CampusMapButton(),
+            }),
+        const SizedBox(height: 16),
+        const _CampusMapButton(),
       ],
     );
   }
 }
 
-
 PreferredSizeWidget _buildAppBar(
     BuildContext context, void Function(int?) onReturn) {
   return AppBar(
     toolbarHeight: 80,
-    backgroundColor: Colors.white,
-
-    systemOverlayStyle: const SystemUiOverlayStyle(
-      statusBarColor: Colors.white,
+    backgroundColor: _appBarBg,
+    surfaceTintColor: _appBarBg,
+    systemOverlayStyle: SystemUiOverlayStyle(
+      statusBarColor: _appBarBg,
+      statusBarIconBrightness: _d ? Brightness.light : Brightness.dark,
+      statusBarBrightness: _d ? Brightness.dark : Brightness.light,
     ),
     title: RichText(
-      text: const TextSpan(
+      text: TextSpan(
         children: [
           TextSpan(
             text: 'SU',
@@ -104,7 +120,7 @@ PreferredSizeWidget _buildAppBar(
             style: TextStyle(
               fontSize: 36,
               fontWeight: FontWeight.w800,
-              color: AppColors.teal,
+              color: _logoRM,
             ),
           ),
           TextSpan(
@@ -112,7 +128,7 @@ PreferredSizeWidget _buildAppBar(
             style: TextStyle(
               fontSize: 36,
               fontWeight: FontWeight.w800,
-              color: AppColors.green,
+              color: _logoOO,
             ),
           ),
           TextSpan(
@@ -120,7 +136,7 @@ PreferredSizeWidget _buildAppBar(
             style: TextStyle(
               fontSize: 36,
               fontWeight: FontWeight.w800,
-              color: AppColors.teal,
+              color: _logoRM,
             ),
           ),
         ],
@@ -133,7 +149,7 @@ PreferredSizeWidget _buildAppBar(
           width: 52,
           height: 52,
           decoration: BoxDecoration(
-            color: AppColors.lime,
+            color: _bellBg,
             shape: BoxShape.circle,
             boxShadow: [
               BoxShadow(
@@ -144,7 +160,7 @@ PreferredSizeWidget _buildAppBar(
             ],
           ),
           child: IconButton(
-            icon: const Icon(Icons.notifications_none, color: AppColors.teal),
+            icon: Icon(Icons.notifications_none, color: _bellIcon),
             onPressed: () {
               Navigator.pushNamed(context, '/notifications');
             },
@@ -208,10 +224,10 @@ class _ActivitiesCard extends StatelessWidget {
                 ),
                 TextButton(
                   onPressed: () => _open(context),
-                  child: const Text(
+                  child: Text(
                     'View all →',
                     style: TextStyle(
-                      color: AppColors.lime,
+                      color: _viewAll,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -281,15 +297,15 @@ class _EventItem extends StatelessWidget {
             child: Column(
               children: [
                 Text(day,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.teal)),
+                        color: _eventDate)),
                 Text(month,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.teal)),
+                        color: _eventDate)),
               ],
             ),
           ),
@@ -299,14 +315,12 @@ class _EventItem extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
                         color: AppColors.dark)),
                 const SizedBox(height: 8),
-                Text(info,
-                    style:
-                    const TextStyle(fontSize: 14, color: AppColors.grey)),
+                Text(info, style: TextStyle(fontSize: 14, color: _eventInfo)),
               ],
             ),
           ),
@@ -315,7 +329,6 @@ class _EventItem extends StatelessWidget {
     );
   }
 }
-
 
 class _ActionTile extends StatelessWidget {
   final IconData icon;
@@ -344,7 +357,7 @@ class _ActionTile extends StatelessWidget {
               children: [
                 Container(
                   width: 76,
-                  color: AppColors.teal,
+                  color: _tileIconBg,
                   child: Icon(icon, color: Colors.white, size: 28),
                 ),
                 Expanded(
@@ -354,13 +367,13 @@ class _ActionTile extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(title,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.dark)),
                         const SizedBox(height: 4),
                         Text(subtitle,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 15, color: AppColors.dark)),
                       ],
                     ),
@@ -369,8 +382,7 @@ class _ActionTile extends StatelessWidget {
               ],
             ),
           ),
-        )
-    );
+        ));
   }
 }
 
@@ -380,7 +392,7 @@ class _CampusMapButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.lime,
+      color: _mapBg,
       borderRadius: BorderRadius.circular(6),
       child: InkWell(
         onTap: () => {
@@ -389,13 +401,13 @@ class _CampusMapButton extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
           decoration: BoxDecoration(
-            color: AppColors.lime,
+            color: _mapBg,
             borderRadius: BorderRadius.circular(6),
           ),
-          child: const Row(
+          child: Row(
             children: [
               Icon(Icons.map_outlined, color: AppColors.dark),
-              SizedBox(width: 16),
+              const SizedBox(width: 16),
               Expanded(
                 child: Text('Campus map',
                     style: TextStyle(

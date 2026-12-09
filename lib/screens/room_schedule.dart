@@ -2,10 +2,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app_colors.dart';
+import '../theme_controller.dart';
 import '../models/room.dart';
 import '../models/room_availability.dart';
 import '../models/schedule.dart';
 import '../services/schedule_service.dart';
+
+
+bool get _d => ThemeController.isDark.value;
+Color get _headerBg => _d ? const Color(0xFF395E67) : AppColors.teal;
+Color get _headerLink => _d ? const Color(0xFFE1F497) : const Color(0xFFDDF983);
+Color get _endTime => _d ? Colors.white70 : AppColors.teal;
+Color get _footerText => _d ? Colors.white : AppColors.teal;
+
+Color get _availableBg => _d ? const Color(0xFF39564A) : AppColors.cream;
+Color get _availableDesc => _d ? Colors.white : AppColors.teal;
+Color get _eventBg => _d ? const Color(0xFFF2FEC3) : const Color(0xFFDDF983);
+Color get _eventText => _d ? AppColors.onLime : AppColors.dark;
+Color get _busyBg => _d ? const Color(0xFF2A453A) : AppColors.teal;
+
 
 class RoomScheduleScreen extends StatefulWidget {
   const RoomScheduleScreen({super.key});
@@ -17,8 +32,8 @@ class RoomScheduleScreen extends StatefulWidget {
 class _RoomScheduleScreenState extends State<RoomScheduleScreen> {
   DateTime _selectedDate = DateTime.now();
 
-  static const _dayStart = 8 * 60; // 08:00
-  static const _dayEnd = 22 * 60; // 22:00
+  static const _dayStart = 8 * 60;
+  static const _dayEnd = 22 * 60;
 
   Future<List<Schedule>>? _future;
   Room? _room;
@@ -146,7 +161,7 @@ class _RoomScheduleScreenState extends State<RoomScheduleScreen> {
       child: Text(
         text,
         textAlign: TextAlign.center,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 16,
           color: AppColors.dark,
         ),
@@ -164,10 +179,10 @@ class _RoomScheduleScreenState extends State<RoomScheduleScreen> {
       surfaceTintColor: AppColors.blue_background,
       systemOverlayStyle: SystemUiOverlayStyle(
         statusBarColor: AppColors.blue_background,
-        statusBarIconBrightness: Brightness.dark,
-        statusBarBrightness: Brightness.light,
+        statusBarIconBrightness: _d ? Brightness.light : Brightness.dark,
+        statusBarBrightness: _d ? Brightness.dark : Brightness.light,
       ),
-      title: const Text(
+      title: Text(
         'Room Schedule',
         style: TextStyle(
           fontSize: 30,
@@ -176,7 +191,7 @@ class _RoomScheduleScreenState extends State<RoomScheduleScreen> {
         ),
       ),
       leading: IconButton(
-        icon: const Icon(
+        icon: Icon(
           Icons.arrow_back_ios_new,
           color: AppColors.dark,
           size: 22,
@@ -189,7 +204,7 @@ class _RoomScheduleScreenState extends State<RoomScheduleScreen> {
       return Scaffold(
         backgroundColor: AppColors.blue_background,
         appBar: appBar,
-        body: const Center(
+        body: Center(
           child: Text(
             'Room not found',
             style: TextStyle(
@@ -218,7 +233,7 @@ class _RoomScheduleScreenState extends State<RoomScheduleScreen> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
               children: [
                 Material(
-                  color: AppColors.teal,
+                  color: _headerBg,
                   borderRadius: BorderRadius.circular(8),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(8),
@@ -236,19 +251,19 @@ class _RoomScheduleScreenState extends State<RoomScheduleScreen> {
                         children: [
                           Text(
                             '${room.building} ${room.code}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 26,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.cream,
+                              color: AppColors.onCard,
                             ),
                           ),
                           const SizedBox(height: 8),
-                          const Text(
+                          Text(
                             'Room information →',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
-                              color: Color(0xFFDDF983),
+                              color: _headerLink,
                             ),
                           ),
                         ],
@@ -268,7 +283,7 @@ class _RoomScheduleScreenState extends State<RoomScheduleScreen> {
                       Expanded(
                         child: Text(
                           _formattedDate,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
                             color: AppColors.dark,
@@ -278,7 +293,7 @@ class _RoomScheduleScreenState extends State<RoomScheduleScreen> {
                       IconButton(
                         tooltip: 'Previous day',
                         onPressed: () => _changeDate(-1),
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.chevron_left,
                           color: AppColors.teal,
                           size: 20,
@@ -287,7 +302,7 @@ class _RoomScheduleScreenState extends State<RoomScheduleScreen> {
                       IconButton(
                         tooltip: 'Next day',
                         onPressed: () => _changeDate(1),
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.chevron_right,
                           color: AppColors.teal,
                           size: 20,
@@ -300,7 +315,7 @@ class _RoomScheduleScreenState extends State<RoomScheduleScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
+                    Text(
                       'Daily schedule',
                       style: TextStyle(
                         fontSize: 17,
@@ -310,7 +325,7 @@ class _RoomScheduleScreenState extends State<RoomScheduleScreen> {
                     ),
                     Text(
                       '${rows.length} time slots',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
                         color: AppColors.teal,
@@ -341,7 +356,7 @@ class _RoomScheduleScreenState extends State<RoomScheduleScreen> {
                       );
                     }),
                 const SizedBox(height: 16),
-                const Row(
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Icon(
@@ -349,14 +364,14 @@ class _RoomScheduleScreenState extends State<RoomScheduleScreen> {
                       size: 18,
                       color: AppColors.teal,
                     ),
-                    SizedBox(width: 8),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         'Student reservations are visible to all students.',
                         style: TextStyle(
                           fontSize: 12,
                           height: 1.4,
-                          color: AppColors.teal,
+                          color: _footerText,
                         ),
                       ),
                     ),
@@ -394,16 +409,19 @@ class _ScheduleRow extends StatelessWidget {
 
     switch (type) {
       case 'AVAILABLE':
+        backgroundColor = _availableBg;
         titleColor = AppColors.teal;
-        descriptionColor = AppColors.teal;
+        descriptionColor = _availableDesc;
         break;
       case 'EVENT':
-        backgroundColor = const Color(0xFFDDF983);
+        backgroundColor = _eventBg;
+        titleColor = _eventText;
+        descriptionColor = _eventText;
         break;
       case 'BUSY':
-        backgroundColor = AppColors.teal;
-        titleColor = AppColors.cream;
-        descriptionColor = AppColors.cream;
+        backgroundColor = _busyBg;
+        titleColor = AppColors.onCard;
+        descriptionColor = AppColors.onCard;
         break;
     }
 
@@ -419,7 +437,7 @@ class _ScheduleRow extends StatelessWidget {
               children: [
                 Text(
                   start,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
                     color: AppColors.dark,
@@ -428,9 +446,9 @@ class _ScheduleRow extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(
                   end,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
-                    color: AppColors.teal,
+                    color: _endTime,
                   ),
                 ),
               ],

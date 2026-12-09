@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app_colors.dart';
+import '../theme_controller.dart';
 import '../models/campus_event.dart';
 import '../services/event_service.dart';
 
@@ -24,7 +25,18 @@ class _CampusActivitiesScreenState extends State<CampusActivitiesScreen> {
   late final Future<List<CampusEvent>> _future =
   EventService.fetchUpcomingEvents();
 
-  // Türkiye sabit UTC+3 (EventService ile aynı)
+
+  bool get _d => ThemeController.isDark.value;
+  Color get _featuredBg => _d ? const Color(0xFF39564A) : _darkTeal;
+  Color get _dateBoxBg => _d ? const Color(0xFF2A2A2A) : const Color(0xFF1E3A44);
+  Color get _dateBoxMonth => _d ? const Color(0xFFE1F497) : Colors.white;
+  Color get _rowDay => _d ? Colors.white : AppColors.teal;
+  Color get _pillSelectedBg => _d ? AppColors.lime : _darkTeal;
+  Color get _pillSelectedText => _d ? AppColors.onLime : Colors.white;
+  Color get _pillText => _d ? Colors.white : _darkTeal;
+
+
+
   DateTime get _today {
     final t = DateTime.now().toUtc().add(const Duration(hours: 3));
     return DateTime(t.year, t.month, t.day);
@@ -62,7 +74,7 @@ class _CampusActivitiesScreenState extends State<CampusActivitiesScreen> {
       padding: const EdgeInsets.symmetric(vertical: 32),
       child: Center(
         child: Text(text,
-            style: const TextStyle(fontSize: 15, color: AppColors.grey)),
+            style: TextStyle(fontSize: 15, color: AppColors.grey)),
       ),
     );
   }
@@ -71,7 +83,7 @@ class _CampusActivitiesScreenState extends State<CampusActivitiesScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
       decoration: BoxDecoration(
-        color: _darkTeal,
+        color: _featuredBg,
         borderRadius: BorderRadius.circular(6),
       ),
       child: Column(
@@ -91,23 +103,23 @@ class _CampusActivitiesScreenState extends State<CampusActivitiesScreen> {
                     style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.dark)),
+                        color: AppColors.onLime)),
               ),
               const Spacer(),
               Container(
                 width: 62,
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1E3A44),
+                  color: _dateBoxBg,
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Column(
                   children: [
                     Text(_month(e),
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
-                            color: Colors.white)),
+                            color: _dateBoxMonth)),
                     Text(_day(e),
                         style: const TextStyle(
                             fontSize: 26,
@@ -163,12 +175,12 @@ class _CampusActivitiesScreenState extends State<CampusActivitiesScreen> {
             child: Column(
               children: [
                 Text(_day(e),
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.teal)),
+                        color: _rowDay)),
                 Text(_month(e),
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
                         color: AppColors.teal)),
@@ -181,19 +193,18 @@ class _CampusActivitiesScreenState extends State<CampusActivitiesScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(e.eventName,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
                         color: AppColors.dark)),
                 const SizedBox(height: 6),
                 Text(
                     '${_hm(e.startTime)} – ${_hm(e.endTime)} · ${_room(e)}',
-                    style: const TextStyle(
-                        fontSize: 12, color: AppColors.grey)),
+                    style: TextStyle(fontSize: 12, color: AppColors.grey)),
                 if (e.occupier.isNotEmpty) ...[
                   const SizedBox(height: 2),
                   Text(e.occupier,
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
                           color: AppColors.teal)),
@@ -216,15 +227,15 @@ class _CampusActivitiesScreenState extends State<CampusActivitiesScreen> {
         surfaceTintColor: AppColors.blue_background,
         systemOverlayStyle: SystemUiOverlayStyle(
           statusBarColor: AppColors.blue_background,
-          statusBarIconBrightness: Brightness.dark,
-          statusBarBrightness: Brightness.light,
+          statusBarIconBrightness: _d ? Brightness.light : Brightness.dark,
+          statusBarBrightness: _d ? Brightness.dark : Brightness.light,
         ),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new,
+          icon: Icon(Icons.arrow_back_ios_new,
               color: AppColors.dark, size: 22),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
+        title: Text(
           'Campus Activities',
           style: TextStyle(
             fontSize: 28,
@@ -241,7 +252,7 @@ class _CampusActivitiesScreenState extends State<CampusActivitiesScreen> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
             children: [
-              const Text(
+              Text(
                 "Today's events in the campus",
                 style: TextStyle(
                     fontSize: 20,
@@ -261,7 +272,7 @@ class _CampusActivitiesScreenState extends State<CampusActivitiesScreen> {
                           padding: const EdgeInsets.symmetric(vertical: 10),
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: selected ? _darkTeal : AppColors.cream,
+                            color: selected ? _pillSelectedBg : AppColors.cream,
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
@@ -269,7 +280,8 @@ class _CampusActivitiesScreenState extends State<CampusActivitiesScreen> {
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: selected ? Colors.white : _darkTeal,
+                              color:
+                              selected ? _pillSelectedText : _pillText,
                             ),
                           ),
                         ),
@@ -289,7 +301,7 @@ class _CampusActivitiesScreenState extends State<CampusActivitiesScreen> {
                     _featured(shown.first),
                     const SizedBox(height: 24),
                     if (shown.length > 1) ...[
-                      const Text(
+                      Text(
                         'Coming up on campus',
                         style: TextStyle(
                             fontSize: 18,
