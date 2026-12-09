@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:SURoom/screens/room_details.dart';
 import '../app_colors.dart';
+import '../theme_controller.dart';
 import '../models/room.dart';
 import '../models/room_availability.dart';
 import '../models/schedule.dart';
@@ -17,8 +19,6 @@ class FindRoomPage extends StatefulWidget {
 }
 
 class _FindRoomPageState extends State<FindRoomPage> {
-  static const _card = AppColors.cream;
-  static const _green = AppColors.green;
   static const _seatOptions = [1, 10, 20, 50];
   static const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   static const _excludedBuildings = {'KCC', 'OUT', 'SUNUM', 'ALT', 'COA', 'SC'};
@@ -26,6 +26,16 @@ class _FindRoomPageState extends State<FindRoomPage> {
     'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
     'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
   ];
+
+
+  bool get _d => ThemeController.isDark.value;
+  Color get _card => AppColors.cream;
+  Color get _filterBg => _d ? const Color(0xFF39564A) : AppColors.cream;
+  Color get _freeBar => _d ? AppColors.teal : AppColors.green;
+  Color get _buttonText => _d ? AppColors.onLime : AppColors.dark;
+  Color get _buttonBorder => _d ? AppColors.onLime : AppColors.teal;
+  Color get _resetBg => _d ? const Color(0xFFA6B473) : AppColors.lime;
+
 
   DateTime date = DateTime.now();
   TimeOfDay start = const TimeOfDay(hour: 14, minute: 0);
@@ -42,7 +52,7 @@ class _FindRoomPageState extends State<FindRoomPage> {
   TimeOfDay appliedStart = const TimeOfDay(hour: 14, minute: 0);
   TimeOfDay appliedEnd = const TimeOfDay(hour: 15, minute: 0);
 
-  // Anahtar: "BINA KOD YYYY-M-D" — her gün ayrı saklanır
+
   final Map<String, List<Schedule>?> schedules = {};
   final Set<String> loadingSchedules = {};
 
@@ -97,7 +107,6 @@ class _FindRoomPageState extends State<FindRoomPage> {
         .toList();
     if (todo.isEmpty) return;
     setState(() => loadingSchedules.addAll(todo.map((r) => _key(r, day))));
-
 
     const batchSize = 4;
     for (var i = 0; i < todo.length; i += batchSize) {
@@ -197,7 +206,14 @@ class _FindRoomPageState extends State<FindRoomPage> {
   Widget _pickerTheme(BuildContext context, Widget? child) {
     return Theme(
       data: Theme.of(context).copyWith(
-        colorScheme: const ColorScheme.light(
+        colorScheme: _d
+            ? ColorScheme.dark(
+          primary: AppColors.teal,
+          onPrimary: AppColors.onLime,
+          surface: AppColors.cream,
+          onSurface: AppColors.dark,
+        )
+            : ColorScheme.light(
           primary: AppColors.teal,
           onPrimary: AppColors.cream,
           surface: AppColors.cream,
@@ -250,7 +266,7 @@ class _FindRoomPageState extends State<FindRoomPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Facilities',
+              Text('Facilities',
                   style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w700,
@@ -259,28 +275,32 @@ class _FindRoomPageState extends State<FindRoomPage> {
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: facilityOptions
-                    .map((f) => FilterChip(
-                  avatar: AttributeTags.attributeIcons[f],
-                  label: Text(f,
-                      style: const TextStyle(color: AppColors.dark)),
-                  backgroundColor: AppColors.cream,
-                  selectedColor: AppColors.lime,
-                  checkmarkColor: AppColors.teal,
-                  side: const BorderSide(color: AppColors.teal),
-                  selected: facilities.contains(f),
-                  onSelected: (on) {
-                    setState(() {
-                      if (on) {
-                        facilities.add(f);
-                      } else {
-                        facilities.remove(f);
-                      }
-                    });
-                    setSheet(() {});
-                  },
-                ))
-                    .toList(),
+                children: facilityOptions.map((f) {
+                  final selected = facilities.contains(f);
+                  return FilterChip(
+                    avatar: AttributeTags.attributeIcons[f],
+                    label: Text(f,
+                        style: TextStyle(
+                            color: selected && _d
+                                ? AppColors.onLime
+                                : AppColors.dark)),
+                    backgroundColor: AppColors.cream,
+                    selectedColor: AppColors.lime,
+                    checkmarkColor: _d ? AppColors.onLime : AppColors.teal,
+                    side: BorderSide(color: AppColors.teal),
+                    selected: selected,
+                    onSelected: (on) {
+                      setState(() {
+                        if (on) {
+                          facilities.add(f);
+                        } else {
+                          facilities.remove(f);
+                        }
+                      });
+                      setSheet(() {});
+                    },
+                  );
+                }).toList(),
               ),
             ],
           ),
@@ -304,8 +324,13 @@ class _FindRoomPageState extends State<FindRoomPage> {
         toolbarHeight: 80,
         backgroundColor: AppColors.blue_background,
         surfaceTintColor: AppColors.blue_background,
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: AppColors.blue_background,
+          statusBarIconBrightness: _d ? Brightness.light : Brightness.dark,
+          statusBarBrightness: _d ? Brightness.dark : Brightness.light,
+        ),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new,
+          icon: Icon(Icons.arrow_back_ios_new,
               color: AppColors.dark, size: 22),
           onPressed: () {
             if (widget.onBack != null) {
@@ -315,7 +340,7 @@ class _FindRoomPageState extends State<FindRoomPage> {
             }
           },
         ),
-        title: const Text('Find the Nearest Room',
+        title: Text('Find the Nearest Room',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
@@ -337,7 +362,7 @@ class _FindRoomPageState extends State<FindRoomPage> {
                     loading
                         ? 'Loading rooms…'
                         : '${rooms.where((r) => availabilityOf(r)?.isFree == true).length} of ${rooms.length} rooms free',
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w600,
                         color: AppColors.dark)),
@@ -345,14 +370,14 @@ class _FindRoomPageState extends State<FindRoomPage> {
               TextButton(
                 onPressed: () => setState(() => ascending = !ascending),
                 child: Text(ascending ? 'A → Z ↓' : 'Z → A ↑',
-                    style: const TextStyle(color: AppColors.teal)),
+                    style: TextStyle(color: AppColors.teal)),
               ),
             ],
           ),
           const SizedBox(height: 8),
           if (loading)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 32),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 32),
               child: Center(
                   child: CircularProgressIndicator(color: AppColors.teal)),
             )
@@ -362,18 +387,18 @@ class _FindRoomPageState extends State<FindRoomPage> {
               child: Column(
                 children: [
                   Text('Rooms could not be loaded.\n$error',
-                      style: const TextStyle(color: AppColors.dark)),
+                      style: TextStyle(color: AppColors.dark)),
                   TextButton(
                     onPressed: loadRooms,
-                    child: const Text('Try again',
+                    child: Text('Try again',
                         style: TextStyle(color: AppColors.teal)),
                   ),
                 ],
               ),
             )
           else if (rooms.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 32),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 32),
                 child: Center(
                   child: Text('No rooms match these filters.',
                       style: TextStyle(color: AppColors.grey)),
@@ -381,7 +406,7 @@ class _FindRoomPageState extends State<FindRoomPage> {
               ),
           if (!loading && error == null) ...rooms.map(_roomCard),
           const SizedBox(height: 12),
-          const Text('Availability follows published room schedules.',
+          Text('Availability follows published room schedules.',
               style: TextStyle(fontSize: 13, color: AppColors.dark)),
         ],
       ),
@@ -390,31 +415,31 @@ class _FindRoomPageState extends State<FindRoomPage> {
 
   Widget _filterCard() {
     return Material(
-      color: _card,
+      color: _filterBg,
       borderRadius: BorderRadius.circular(8),
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
           ListTile(
-            leading: const Icon(Icons.calendar_today_outlined,
+            leading: Icon(Icons.calendar_today_outlined,
                 color: AppColors.teal),
             title: Text(dateText,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
                     color: AppColors.dark)),
-            trailing: const Icon(Icons.expand_more, color: AppColors.dark),
+            trailing: Icon(Icons.expand_more, color: AppColors.dark),
             onTap: pickDate,
           ),
-          const Divider(
+          Divider(
               height: 1,
               indent: 16,
               endIndent: 16,
               color: AppColors.blue_background),
           ListTile(
-            leading: const Icon(Icons.schedule, color: AppColors.teal),
+            leading: Icon(Icons.schedule, color: AppColors.teal),
             title: Text('${fmt(start)} – ${fmt(end)}',
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
                     color: AppColors.dark)),
@@ -432,7 +457,7 @@ class _FindRoomPageState extends State<FindRoomPage> {
                       .map((b) => PopupMenuItem(
                       value: b,
                       child: Text(b,
-                          style: const TextStyle(color: AppColors.dark))))
+                          style: TextStyle(color: AppColors.dark))))
                       .toList(),
                   child: _chipText(building),
                 ),
@@ -445,7 +470,7 @@ class _FindRoomPageState extends State<FindRoomPage> {
                       .map((s) => PopupMenuItem(
                       value: s,
                       child: Text('$s+ seats',
-                          style: const TextStyle(color: AppColors.dark))))
+                          style: TextStyle(color: AppColors.dark))))
                       .toList(),
                   child: _chipText('$minSeats+ seats'),
                 ),
@@ -455,9 +480,9 @@ class _FindRoomPageState extends State<FindRoomPage> {
                   icon: Badge(
                     isLabelVisible: facilities.isNotEmpty,
                     backgroundColor: AppColors.teal,
-                    textColor: AppColors.cream,
+                    textColor: _d ? AppColors.onLime : AppColors.cream,
                     label: Text('${facilities.length}'),
-                    child: const Icon(Icons.tune, color: AppColors.teal),
+                    child: Icon(Icons.tune, color: AppColors.teal),
                   ),
                 ),
               ],
@@ -472,10 +497,10 @@ class _FindRoomPageState extends State<FindRoomPage> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
       child: Text(text,
-          style: const TextStyle(
+          style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w600,
-              color: AppColors.teal)),
+              color: _d ? Colors.white : AppColors.teal)),
     );
   }
 
@@ -488,11 +513,11 @@ class _FindRoomPageState extends State<FindRoomPage> {
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.lime,
-                foregroundColor: AppColors.dark,
+                foregroundColor: _buttonText,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
-                  side: const BorderSide(color: AppColors.teal),
+                  side: BorderSide(color: _buttonBorder),
                 ),
               ),
               onPressed: find,
@@ -507,14 +532,14 @@ class _FindRoomPageState extends State<FindRoomPage> {
           width: 60,
           child: OutlinedButton(
             style: OutlinedButton.styleFrom(
-              backgroundColor: AppColors.lime,
+              backgroundColor: _resetBg,
               padding: EdgeInsets.zero,
-              side: const BorderSide(color: AppColors.teal),
+              side: BorderSide(color: _buttonBorder),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8)),
             ),
             onPressed: reset,
-            child: const Icon(Icons.refresh, color: AppColors.dark),
+            child: Icon(Icons.refresh, color: _buttonText),
           ),
         ),
       ],
@@ -522,7 +547,10 @@ class _FindRoomPageState extends State<FindRoomPage> {
   }
 
   Widget _roomCard(Room room) {
-    final facs = room.attributes;
+    final icons = room.attributes
+        .where(AttributeTags.attributeIcons.containsKey)
+        .map((f) => AttributeTags.attributeIcons[f]!)
+        .toList();
     final av = availabilityOf(room);
     final checking = loadingSchedules.contains(_key(room, appliedDate));
 
@@ -539,7 +567,7 @@ class _FindRoomPageState extends State<FindRoomPage> {
       status = av.until != null
           ? 'Free until ${_hm(av.until)}'
           : 'Free for the rest of the day';
-      bar = _green;
+      bar = _freeBar;
     } else {
       final s = av.current!;
       status = 'Reserved until ${_hm(av.until)}';
@@ -568,44 +596,42 @@ class _FindRoomPageState extends State<FindRoomPage> {
               border: Border(left: BorderSide(color: bar, width: 4)),
             ),
             padding: const EdgeInsets.fromLTRB(20, 18, 12, 18),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(roomName(room),
-                          style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.dark)),
-                      const SizedBox(height: 6),
-                      Text(status,
-                          style: const TextStyle(
-                              fontSize: 15, color: AppColors.teal)),
-                      if (detail != null && detail.isNotEmpty)
-                        Text(detail,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontSize: 13, color: AppColors.dark)),
-                      Text('${room.building} · ${room.capacity} seats',
-                          style: const TextStyle(
-                              fontSize: 13, color: AppColors.grey)),
-                    ],
-                  ),
-                ),
                 Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: facs
-                      .where(AttributeTags.attributeIcons.containsKey)
-                      .take(4)
-                      .map((f) => AttributeTags.attributeIcons[f]!)
-                      .toList(),
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(roomName(room),
+                        style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.dark)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Wrap(
+                          spacing: 4,
+                          runSpacing: 6,
+                          children: icons,
+                        ),
+                      ),
+                    ),
+                    Icon(Icons.chevron_right,
+                        size: 32, color: AppColors.dark),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                const Icon(Icons.chevron_right,
-                    size: 32, color: AppColors.dark),
+                const SizedBox(height: 6),
+                Text(status,
+                    style: TextStyle(fontSize: 15, color: AppColors.teal)),
+                if (detail != null && detail.isNotEmpty)
+                  Text(detail,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13, color: AppColors.dark)),
+                Text('${room.building} · ${room.capacity} seats',
+                    style: TextStyle(fontSize: 13, color: AppColors.grey)),
               ],
             ),
           ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../app_colors.dart';
+import '../theme_controller.dart';
 import '../models/room.dart';
 import '../services/room_service.dart';
 
@@ -28,6 +29,11 @@ class _SearchPageContentState extends State<_SearchPageContent> {
   final TextEditingController searchController = TextEditingController();
 
   static const _excludedBuildings = {'KCC', 'OUT', 'SUNUM', 'ALT', 'COA', 'SC'};
+
+
+  bool get _d => ThemeController.isDark.value;
+  Color get _cardBar => _d ? AppColors.teal : AppColors.green;
+
 
   String building = 'Any building';
   String roomType = 'Any room type';
@@ -154,7 +160,6 @@ class _SearchPageContentState extends State<_SearchPageContent> {
     });
   }
 
-
   String _hm(String t) =>
       RegExp(r'^\d{2}:\d{2}:\d{2}$').hasMatch(t) ? t.substring(0, 5) : t;
 
@@ -197,19 +202,19 @@ class _SearchPageContentState extends State<_SearchPageContent> {
           children: [
             Text(
               title,
-              style: const TextStyle(fontSize: 10, color: AppColors.grey),
+              style: TextStyle(fontSize: 10, color: AppColors.grey),
             ),
             DropdownButtonHideUnderline(
               child: DropdownButton<String>(
                 value: value,
                 isExpanded: true,
                 isDense: true,
-                icon: const Icon(
+                icon: Icon(
                   Icons.keyboard_arrow_down,
                   size: 17,
                   color: AppColors.teal,
                 ),
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppColors.dark,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -259,7 +264,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
                 width: 4,
                 margin: const EdgeInsets.symmetric(vertical: 10),
                 decoration: BoxDecoration(
-                  color: AppColors.green,
+                  color: _cardBar,
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
@@ -275,7 +280,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
                         children: [
                           Text(
                             roomName(room),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.bold,
                               color: AppColors.dark,
@@ -292,7 +297,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
                               ),
                             ),
                           ),
-                          const Icon(
+                          Icon(
                             Icons.chevron_right,
                             size: 25,
                             color: AppColors.dark,
@@ -302,7 +307,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
                       const SizedBox(height: 10),
                       Text(
                         availabilityText(room),
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppColors.teal,
                           fontSize: 11,
                           fontWeight: FontWeight.w500,
@@ -330,10 +335,10 @@ class _SearchPageContentState extends State<_SearchPageContent> {
         surfaceTintColor: AppColors.blue_background,
         systemOverlayStyle: SystemUiOverlayStyle(
           statusBarColor: AppColors.blue_background,
-          statusBarIconBrightness: Brightness.dark,
-          statusBarBrightness: Brightness.light,
+          statusBarIconBrightness: _d ? Brightness.light : Brightness.dark,
+          statusBarBrightness: _d ? Brightness.dark : Brightness.light,
         ),
-        title: const Text(
+        title: Text(
           'Search Rooms',
           style: TextStyle(
             fontSize: 30,
@@ -344,7 +349,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
         leading: Row(
           children: [
             IconButton(
-              icon: const Icon(Icons.arrow_back_ios_new,
+              icon: Icon(Icons.arrow_back_ios_new,
                   color: AppColors.dark, size: 22),
               onPressed: () {
                 if (widget.onBack != null) {
@@ -364,25 +369,25 @@ class _SearchPageContentState extends State<_SearchPageContent> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Search by ID or narrow down with filters.',
                 style: TextStyle(fontSize: 12, color: AppColors.grey),
               ),
               const SizedBox(height: 12),
-              const Text(
+              Text(
                 'Room ID (optional)',
                 style: TextStyle(fontSize: 12, color: AppColors.dark),
               ),
               const SizedBox(height: 5),
               TextField(
                 controller: searchController,
+                style: TextStyle(color: AppColors.dark),
                 onChanged: (text) => setState(() => searchQuery = text.trim()),
                 onSubmitted: (_) => search(),
                 decoration: InputDecoration(
                   hintText: 'e.g. FASS G015',
-                  hintStyle:
-                  const TextStyle(color: AppColors.grey, fontSize: 12),
-                  prefixIcon: const Icon(Icons.search, color: AppColors.teal),
+                  hintStyle: TextStyle(color: AppColors.grey, fontSize: 12),
+                  prefixIcon: Icon(Icons.search, color: AppColors.teal),
                   filled: true,
                   fillColor: AppColors.cream,
                   isDense: true,
@@ -396,7 +401,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
+                  Text(
                     'Filters',
                     style: TextStyle(
                       fontSize: 15,
@@ -406,7 +411,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
                   ),
                   TextButton(
                     onPressed: resetFilters,
-                    child: const Text(
+                    child: Text(
                       'Reset',
                       style: TextStyle(color: AppColors.teal, fontSize: 11),
                     ),
@@ -460,7 +465,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
                 children: [
                   Text(
                     loading ? 'Loading rooms…' : '${results.length} rooms found',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
                       color: AppColors.dark,
@@ -473,7 +478,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
                       size: 14,
                       color: AppColors.teal,
                     ),
-                    label: const Text(
+                    label: Text(
                       'Room ID',
                       style: TextStyle(color: AppColors.teal, fontSize: 11),
                     ),
@@ -482,9 +487,9 @@ class _SearchPageContentState extends State<_SearchPageContent> {
               ),
               const SizedBox(height: 6),
               if (loading)
-                const Center(
+                Center(
                   child: Padding(
-                    padding: EdgeInsets.all(30),
+                    padding: const EdgeInsets.all(30),
                     child: CircularProgressIndicator(color: AppColors.teal),
                   ),
                 )
@@ -496,11 +501,11 @@ class _SearchPageContentState extends State<_SearchPageContent> {
                       children: [
                         Text(
                           'Rooms could not be loaded. Error: $error',
-                          style: const TextStyle(color: AppColors.grey),
+                          style: TextStyle(color: AppColors.grey),
                         ),
                         TextButton(
                           onPressed: loadRooms,
-                          child: const Text(
+                          child: Text(
                             'Try again',
                             style: TextStyle(color: AppColors.teal),
                           ),
@@ -510,9 +515,9 @@ class _SearchPageContentState extends State<_SearchPageContent> {
                   ),
                 )
               else if (results.isEmpty)
-                  const Center(
+                  Center(
                     child: Padding(
-                      padding: EdgeInsets.all(30),
+                      padding: const EdgeInsets.all(30),
                       child: Text(
                         'No rooms found.',
                         style: TextStyle(color: AppColors.grey),

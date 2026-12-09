@@ -1,25 +1,34 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'theme_controller.dart';
 
 class AppColors {
-  static const green = Color(0xFF5A9E48);
-  static const lightGreen = Color(0xFFDDF58A);
-  static const blue = Color(0xFF1C3F9A);
-  static const teal = Color(0xFF32785F);
-  static const blue_background = Color(0xFFCDEBEE);
-  static const cream = Color(0xFFF1F6F1);
-  static const lime = Color(0xFFE2F59A);
-  static const dark = Color(0xFF1E2B33);
-  static const grey = Color(0xFF6B7378);
-  static const darkYellow = Color(0xFF8D7B47);
-  static const red = Color(0xFF851313);
-  static const brightGreen = Color(0xFF206D12);
-  static const darkRed = Color(0xFF440606);
-  static const blurple = Color(0xFF493B54);
+  static bool get _d => ThemeController.isDark.value;
+
+
+  static Color get green           => _d ? const Color(0xFF39564A) : const Color(0xFF5A9E48);
+  static Color get lightGreen      => _d ? const Color(0xFFE1F497) : const Color(0xFFDDF58A);
+  static Color get blue            => _d ? const Color(0xFF19429B) : const Color(0xFF1C3F9A);
+  static Color get teal            => _d ? const Color(0xFFE1F497) : const Color(0xFF32785F);
+  static Color get blue_background => _d ? const Color(0xFF303B3F) : const Color(0xFFCDEBEE);
+  static Color get cream           => _d ? const Color(0xFF395E67) : const Color(0xFFF1F6F1);
+  static Color get lime            => _d ? const Color(0xFFF2FEC3) : const Color(0xFFE2F59A);
+  static Color get dark            => _d ? const Color(0xFFFFFFFF) : const Color(0xFF1E2B33);
+  static Color get grey            => _d ? const Color(0xFF979D9F) : const Color(0xFF6B7378);
+  static Color get darkYellow      => _d ? const Color(0xFFD8AB39) : const Color(0xFF8D7B47);
+  static Color get red             => _d ? const Color(0xFFBC504C) : const Color(0xFF851313);
+  static Color get brightGreen     => _d ? const Color(0xFF73306C) : const Color(0xFF206D12);
+  static Color get darkRed         => _d ? const Color(0xFF4E2C78) : const Color(0xFF440606);
+  static Color get blurple         => _d ? const Color(0xFF7B3C3A) : const Color(0xFF493B54);
+
+
+  static const onLime = Color(0xFF1E2B33);
+
+
+  static Color get onCard => _d ? const Color(0xFFFFFFFF) : const Color(0xFFF1F6F1);
 }
 
 class RoomAttributeIcon extends StatelessWidget {
-  // this either returns an svg or an icon, depending on the type of the icon
   final String? svg;
   final IconData? icon;
   final bool isTeal;
@@ -51,19 +60,19 @@ class RoomAttribute extends ListTile {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: 5),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.start,
-        children: [
-          icon,
-          SizedBox(width: 5),
-          Expanded(
-            child:Text(name, style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w500,
-            color: AppColors.cream))),
-        ],
-      )
+        padding: const EdgeInsets.only(top: 5),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.start,
+          children: [
+            icon,
+            const SizedBox(width: 5),
+            Expanded(
+                child: Text(name, style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.onCard))),
+          ],
+        )
     );
   }
 }
@@ -97,7 +106,7 @@ class AttributeTags {
     } else if (value.containsKey('icon')) {
       return MapEntry(key, RoomAttributeIcon(icon: value['icon'], isTeal: true));
     } else {
-      return MapEntry(key, RoomAttributeIcon());
+      return MapEntry(key, const RoomAttributeIcon());
     }
   });
 
@@ -107,7 +116,7 @@ class AttributeTags {
     } else if (value.containsKey('icon')) {
       return MapEntry(key, RoomAttribute(name: value['name'], icon: RoomAttributeIcon(icon: value['icon'], isTeal: false)));
     } else {
-      return MapEntry(key, RoomAttribute(name: value['name'], icon: RoomAttributeIcon()));
+      return MapEntry(key, RoomAttribute(name: value['name'], icon: const RoomAttributeIcon()));
     }
   });
 }
@@ -125,13 +134,11 @@ class CustomButton extends SizedBox {
       onPressed: onPressed,
       style: ElevatedButton.styleFrom(
         backgroundColor: AppColors.lime,
-        foregroundColor: AppColors.dark,
+        foregroundColor: AppColors.onLime,
         elevation: 1,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(7),
-          side: const BorderSide(
-            color: AppColors.green,
-          ),
+          side: BorderSide(color: AppColors.green),
         ),
       ),
       child: Text(
