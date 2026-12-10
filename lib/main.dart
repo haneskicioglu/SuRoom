@@ -16,7 +16,6 @@ import 'screens/tour_screen.dart';
 import 'screens/sensor_debug.dart';
 import 'theme_controller.dart';
 
-
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await ThemeController.load();
@@ -44,14 +43,14 @@ class SuRoomApp extends StatelessWidget {
         '/activities': (context) => const CampusActivitiesScreen(),
         '/room_details': (context) => const RoomDetails(),
         '/search_room_page': (context) => const SearchPage(),
-        '/my_account_page' : (context) => const Accountpage(),
-        '/map_page' : (context) => const MapPage(),
-        '/building_map' : (context) => const BuildingMap(),
-        '/nearest_room' : (context) => const FindRoomPage(),
-        '/room_schedule' : (context) => const RoomScheduleScreen(),
-        '/tour_screen' : (context) => const WebPageScreen(),
+        '/my_account_page': (context) => const Accountpage(),
+        '/map_page': (context) => const MapPage(),
+        '/building_map': (context) => const BuildingMap(),
+        '/nearest_room': (context) => const FindRoomPage(),
+        '/room_schedule': (context) => const RoomScheduleScreen(),
+        '/tour_screen': (context) => const WebPageScreen(),
         '/sensor_debug': (context) => const SensorDebugScreen(),
-      }
+      },
     );
   }
 }

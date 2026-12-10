@@ -6,13 +6,13 @@ class AppColors {
   static bool get _d => ThemeController.isDark.value;
 
 
-  static Color get green           => _d ? const Color(0xFF39564A) : const Color(0xFF5A9E48);
-  static Color get lightGreen      => _d ? const Color(0xFFE1F497) : const Color(0xFFDDF58A);
+  static Color get green           => _d ? const Color(0xFF41785F) : const Color(0xFF5A9E48);
+  static Color get lightGreen      => _d ? const Color(0xFFADC834) : const Color(0xFFDDF58A);
   static Color get blue            => _d ? const Color(0xFF19429B) : const Color(0xFF1C3F9A);
   static Color get teal            => _d ? const Color(0xFFE1F497) : const Color(0xFF32785F);
   static Color get blue_background => _d ? const Color(0xFF303B3F) : const Color(0xFFCDEBEE);
-  static Color get cream           => _d ? const Color(0xFF395E67) : const Color(0xFFF1F6F1);
-  static Color get lime            => _d ? const Color(0xFFF2FEC3) : const Color(0xFFE2F59A);
+  static Color get cream           => _d ? const Color(0xFF356977) : const Color(0xFFF1F6F1);
+  static Color get lime            => _d ? const Color(0xFFADC834) : const Color(0xFFE2F59A);
   static Color get dark            => _d ? const Color(0xFFFFFFFF) : const Color(0xFF1E2B33);
   static Color get grey            => _d ? const Color(0xFF979D9F) : const Color(0xFF6B7378);
   static Color get darkYellow      => _d ? const Color(0xFFD8AB39) : const Color(0xFF8D7B47);
