@@ -15,13 +15,13 @@ bool get _d => ThemeController.isDark.value;
 Color get _appBarBg => _d ? const Color(0xFF2A2A2A) : Colors.white;
 Color get _logoRM => _d ? const Color(0xFF40827B) : AppColors.teal;
 Color get _logoOO => _d ? const Color(0xFF579D49) : AppColors.green;
-Color get _bellBg => _d ? const Color(0xFF9DAF49) : AppColors.lime;
+Color get _bellBg => _d ? const Color(0xFFADC834) : AppColors.lime;
 Color get _bellIcon => _d ? const Color(0xFF40827B) : AppColors.teal;
 Color get _viewAll => _d ? Colors.white : AppColors.lime;
 Color get _eventDate => _d ? Colors.white : AppColors.teal;
 Color get _eventInfo => _d ? Colors.white70 : AppColors.grey;
-Color get _tileIconBg => _d ? const Color(0xFF39564A) : AppColors.teal;
-Color get _mapBg => _d ? const Color(0xFF9DAF49) : AppColors.lime;
+Color get _tileIconBg => _d ?  AppColors.green : AppColors.teal;
+Color get _mapBg => _d ? const Color(0xFFADC834) : AppColors.lime;
 
 
 class HomeScreen extends StatefulWidget {
@@ -37,23 +37,26 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _d ? AppColors.blue_background : null,
-      appBar: _tab == 0
-          ? _buildAppBar(context, (tab) {
-        if (tab != null) setState(() => _tab = tab);
-      })
-          : null,
-      body: switch (_tab) {
-        0 => const _HomeBody(),
-        1 => SearchPage(onBack: () => setState(() => _tab = 0)),
-        2 => MapPage(onBack: () => setState(() => _tab = 0)),
-        3 => Accountpage(onBack: () => setState(() => _tab = 0)),
-        _ => const _HomeBody(),
-      },
-      bottomNavigationBar: BottomNav(
-        current: _tab,
-        onTap: (i) => setState(() => _tab = i),
+    return ValueListenableBuilder<bool>(
+      valueListenable: ThemeController.isDark,
+      builder: (context, _, __) => Scaffold(
+        backgroundColor: AppColors.blue_background,
+        appBar: _tab == 0
+            ? _buildAppBar(context, (tab) {
+          if (tab != null) setState(() => _tab = tab);
+        })
+            : null,
+        body: switch (_tab) {
+          0 => const _HomeBody(),
+          1 => SearchPage(onBack: () => setState(() => _tab = 0)),
+          2 => MapPage(onBack: () => setState(() => _tab = 0)),
+          3 => Accountpage(onBack: () => setState(() => _tab = 0)),
+          _ => const _HomeBody(),
+        },
+        bottomNavigationBar: BottomNav(
+          current: _tab,
+          onTap: (i) => setState(() => _tab = i),
+        ),
       ),
     );
   }
