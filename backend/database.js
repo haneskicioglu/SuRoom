@@ -48,6 +48,7 @@ async function fetchSUIS(endpoint) {
     return JSON.parse(repaired);
   }
 }
+module.exports.fetchSUIS = fetchSUIS;
 async function fetchRooms() {
   try {
     const rooms = await fetchSUIS("prod/sis_api.room_service.api_get_rooms");

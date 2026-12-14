@@ -178,6 +178,12 @@ const server = http.createServer(async function (req, res) {
         // else if (directory[0] === "login") {
         //     returnResponse(200, {}, { e: "Login endpoint" });
         // }
+        else if (directory[0] === "register") {
+            if (!query?.name) returnResponse(400, {}, { e: "Missing username!" });
+            const bool = await database.fetchSUIS("https://suis.sabanciuniv.edu/prod/sis_api.is_student_service.api_get_is_student?p_email="+username+"@sabanciuniv.edu")
+            const isStudent = bool?.status === "1";
+            returnResponse(200, {}, { exists: isStudent });
+        }
         else {
             returnResponse(404, {}, { e: "Endpoint not found" });
         }
