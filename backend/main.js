@@ -180,7 +180,7 @@ const server = http.createServer(async function (req, res) {
         // }
         else if (directory[0] === "register") {
             if (!query?.name) returnResponse(400, {}, { e: "Missing username!" });
-            const bool = await database.fetchSUIS("sis_api.is_student_service.api_get_is_student?p_email="+username+"@sabanciuniv.edu")
+            const bool = await database.fetchSUIS("sis_api.is_student_service.api_get_is_student?p_email="+query.name+"@sabanciuniv.edu")
             const isStudent = bool?.status === "1";
             returnResponse(200, {}, { exists: isStudent });
         }
