@@ -194,5 +194,32 @@ INSERT INTO `hardcodedClub` (`url`, `code`, `name`, `logoURL`, `hideCode`) VALUE
 ('/en/clubs/sabanci-university-rover-club-surover', NULL, 'Rover Club', NULL, FALSE),
 ('/en/clubs/sabanci-university-running-club-kosu', NULL, 'Running Club', NULL, FALSE);
 
+
+-- Setting preferred clubs for users based on their email addresses
+UPDATE user SET preferredClub = "/en/node/58" WHERE email = "cinar.yetisen@sabanciuniv.edu";
+UPDATE user SET preferredClub = "/en/node/61" WHERE email = "cihangir.gundogdu@sabanciuniv.edu";
+UPDATE user SET preferredClub = "/en/node/59" WHERE email = "sevval.aydin@sabanciuniv.edu";
+UPDATE user SET preferredClub = "/en/node/65" WHERE email = "yusuf.gun@sabanciuniv.edu";
+UPDATE user SET preferredClub = "/en/clubs/bridge-universal-humanities-club-subuh" WHERE email = "ahmet.kurt@sabanciuniv.edu";
+UPDATE user SET preferredClub = "/en/clubs/offtown-festival" WHERE email = "gizem.altay@sabanciuniv.edu";
+UPDATE user SET preferredClub = "/en/clubs/astronomy-society-astrosu" WHERE email = "efdal.yilmaz@sabanciuniv.edu";
+UPDATE user SET preferredClub = "/en/clubs/bridge-universal-humanities-club-subuh" WHERE email = "omer.eliuz@sabanciuniv.edu";
+UPDATE user SET preferredClub = "/en/clubs/music-club" WHERE email = "can.buldan@sabanciuniv.edu";
+UPDATE user SET preferredClub = "/en/clubs/dance-club-sudance" WHERE email = "duru.cil@sabanciuniv.edu";
+UPDATE user SET preferredClub = "/en/node/58" WHERE email = "cinar.yetisen@sabanciuniv.edu";
+UPDATE user SET preferredClub = "/en/node/61" WHERE email = "cihangir.gundogdu@sabanciuniv.edu";
+UPDATE user SET preferredClub = "/en/node/59" WHERE email = "sevval.aydin@sabanciuniv.edu";
+UPDATE user SET preferredClub = "/en/node/65" WHERE email = "yusuf.gun@sabanciuniv.edu";
+UPDATE user SET preferredClub = "/en/clubs/bridge-universal-humanities-club-subuh" WHERE email = "ahmet.kurt@sabanciuniv.edu";
+UPDATE user SET preferredClub = "/en/clubs/offtown-festival" WHERE email = "gizem.altay@sabanciuniv.edu";
+UPDATE user SET preferredClub = "/en/clubs/astronomy-society-astrosu" WHERE email = "efdal.yilmaz@sabanciuniv.edu";
+UPDATE user SET preferredClub = "/en/clubs/bridge-universal-humanities-club-subuh" WHERE email = "omer.eliuz@sabanciuniv.edu";
+UPDATE user SET preferredClub = "/en/clubs/music-club" WHERE email = "can.buldan@sabanciuniv.edu";
+UPDATE user SET preferredClub = "/en/clubs/dance-club-sudance" WHERE email = "duru.cil@sabanciuniv.edu";
+UPDATE user SET preferredClub = "/en/clubs/ieee-student-branch" WHERE email = "ege.sagiroglu@sabanciuniv.edu";
+UPDATE user SET preferredClub = "/en/clubs/horseback-riding-club" WHERE email = "eray.cikmaz@sabanciuniv.edu";
+UPDATE user SET preferredClub = "/en/clubs/radio-club-radyosu" WHERE email = "sarp.bicakci@sabanciuniv.edu";
+UPDATE user SET preferredClub = "/en/clubs/sabanci-university-effective-altruism-ea" WHERE email = "burkay.alidagi@sabanciuniv.edu";
+
 GRANT ALL PRIVILEGES ON suroom_db.* TO 'server'@'localhost';
 FLUSH PRIVILEGES;

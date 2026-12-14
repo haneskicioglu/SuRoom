@@ -65,6 +65,10 @@ async function fetchRooms() {
         }
         uniqueBuildings.add(room.building_code);
       }
+      if ((room.room_desc.includes("Lab") && room.building_code != "SL") || room.room_desc.includes("Studio")) {
+        if (!room.attributes) room.attributes = [];
+        room.attributes.push("Locked");
+      }
     }
     const [buildingRows] = await pool.promise().execute('SELECT building, name FROM building');
     const buildingsToAdd = [];
@@ -801,36 +805,23 @@ function getCurrentEvents(rooms, events) {
       event.until = null;
     }
   }
-  for (const event of events) {
-    for (let i = 0; i < rooms.length; i++) {
-      if (rooms[i].building === event.building && rooms[i].code === event.roomcode) {
-        rooms[i].availability = (event.currentlyHappening ? "RESERVED" : "AVAILABLE");
-        rooms[i].currentEvent = event.currentlyHappening ? event : null;
-        if (event.until) {
-          if (rooms[i].until) {
-            const roomUntilTime = (() => {
-              const [hours, minutes] = rooms[i].until.split(':').map(x => parseInt(x));
-              return hours * 60 + minutes;
-            })();
-            const eventUntilTime = (() => {
-              const [hours, minutes] = event.until.split(':').map(x => parseInt(x));
-              return hours * 60 + minutes;
-            })();
-            if (eventUntilTime < roomUntilTime) {
-              rooms[i].until = event.until;
-            }
-          }
-          else rooms[i].until = event.until;
-        }
-      }
-    }
-  }
   for (const room of rooms) {
-    if (!room.hasOwnProperty('availability')) {
-      room.availability = "AVAILABLE";
-      room.currentEvent = null;
-      room.until = null;
-    }
+    const roomEvents = events.filter(event =>
+      event.building === room.building && event.roomcode === room.code
+    );
+    const activeEvents = roomEvents.filter(event => event.currentlyHappening);
+    const relevantEvents = activeEvents.length ? activeEvents : roomEvents.filter(event => event.until);
+
+    room.availability = activeEvents.length ? "RESERVED" : "AVAILABLE";
+    room.currentEvent = activeEvents.reduce(
+      (soonestEnding, event) =>
+        !soonestEnding || event.endTime < soonestEnding.endTime ? event : soonestEnding,
+      null
+    );
+    room.until = relevantEvents.reduce(
+      (earliest, event) => !earliest || event.until < earliest ? event.until : earliest,
+      null
+    );
   }
   return rooms;
 }

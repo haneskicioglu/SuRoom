@@ -156,8 +156,7 @@ const server = http.createServer(async function (req, res) {
                 const date = (directory.length < 4) ? new Intl.DateTimeFormat("en-CA", {timeZone: "Europe/Istanbul"}).format(new Date()) : directory[3];
                 if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) returnResponse(400, {}, { e: "Invalid date format! Please use YYYY-MM-DD." });
                 const events = await database.searchEvents(directory[1], directory[2], date, date);
-                if (events.length === 0) returnResponse(404, {}, { e: "Schedule not found!" });
-                else returnResponse(200, {}, events);
+                returnResponse(200, {}, events);
             }
         }
         // else if (directory[0] === "dbtest") {
