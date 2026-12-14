@@ -203,6 +203,14 @@ class _CampusActivitiesScreenState extends State<CampusActivitiesScreen> {
                     style: TextStyle(fontSize: 12, color: AppColors.grey)),
                 if (e.occupier.isNotEmpty) ...[
                   const SizedBox(height: 2),
+                  Text(
+                    e.club?['code']?.toString() ?? e.club?['name']?.toString() ?? '',
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.teal),
+                  ),
+
                   Text(e.occupier,
                       style: TextStyle(
                           fontSize: 11,

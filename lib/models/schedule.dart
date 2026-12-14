@@ -39,7 +39,7 @@ class Schedule {
     this.until,
   });
 
-  // ---- Eski adlar için köprüler (salt okunur, JSON alanlarından türetilir) ----
+
   String get type => isCourse == 1 ? 'course' : 'event';
   String get event_name => eventName;
   String get begin_time => startTime;

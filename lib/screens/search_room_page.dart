@@ -4,6 +4,8 @@ import '../app_colors.dart';
 import '../theme_controller.dart';
 import '../models/room.dart';
 import '../services/room_service.dart';
+import '../models/schedule.dart';
+import '../services/schedule_service.dart';
 
 class SearchPage extends StatelessWidget {
   final VoidCallback? onBack;
@@ -163,6 +165,14 @@ class _SearchPageContentState extends State<_SearchPageContent> {
   String _hm(String t) =>
       RegExp(r'^\d{2}:\d{2}:\d{2}$').hasMatch(t) ? t.substring(0, 5) : t;
 
+  bool _isExam(Schedule s) {
+    final n = s.event_name.toLowerCase();
+    return n.contains('exam') ||
+        n.contains('midterm') ||
+        n.contains('final') ||
+        n.contains('quiz');
+  }
+
   String availabilityText(Room room) {
     String response = 'Unknown availability';
     if (room.availability == 'AVAILABLE') {
@@ -183,6 +193,26 @@ class _SearchPageContentState extends State<_SearchPageContent> {
     }
     return response;
   }
+  Color availabilityColor(Room room) {
+    if (room.availability == 'AVAILABLE') {
+      return AppColors.teal;
+    }
+    else if (room.availability == 'RESERVED') {
+      final event = room.currentEvent;
+      if ( event?['isCourse'] == 1){
+        return const Color(0xFFB63482);
+      }
+      if(_isExam(Schedule.fromJson(event))) {
+         return const Color(0xFF532A7C);                            // exam (pick your colour)
+    }
+      return const Color(0xFFC33131);
+    }
+    else if (room.availability == 'CLAIMED') {
+      return const Color(0xFF8D7B47);
+    }
+    return Colors.teal;
+  }   
+
 
   Widget filterDropdown(
       String title,
@@ -264,7 +294,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
                 width: 4,
                 margin: const EdgeInsets.symmetric(vertical: 10),
                 decoration: BoxDecoration(
-                  color: _cardBar,
+                  color: availabilityColor(room),
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
@@ -308,7 +338,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
                       Text(
                         availabilityText(room),
                         style: TextStyle(
-                          color: AppColors.teal,
+                          color: availabilityColor(room),
                           fontSize: 11,
                           fontWeight: FontWeight.w500,
                         ),
@@ -464,7 +494,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    loading ? 'Loading rooms…' : '${results.length} rooms found',
+                    loading ? 'Loading rooms…' : '${results.length} room(s) found',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,

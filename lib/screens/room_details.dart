@@ -14,8 +14,8 @@ bool get _d => ThemeController.isDark.value;
 Color get _headerBg => _d ? const Color(0xFF395E67) : AppColors.teal;
 Color get _freeBg => _d ? const Color(0xFF39564A) : AppColors.teal;
 Color get _unknownBg => _d ? const Color(0xFF2A2A2A) : AppColors.dark;
-Color get _eventBg => AppColors.red;
-Color get _classBg => _d ? const Color(0xFFBC50B2) : AppColors.red;
+Color get _eventBg => const Color(0xFFFC8D83);
+Color get _classBg => _d ? const Color(0xFFBC50B2) : const Color(0xFFED76BB) ;
 Color get _examBg => _d ? const Color(0xFF6F49C4) : AppColors.red;
 Color get _previewBg => _d ? const Color(0xFF2A453A) : AppColors.cream;
 Color get _slotFreeBg => _d ? const Color(0xFF395E67) : AppColors.teal;
@@ -109,7 +109,7 @@ class AvailabilityCard extends StatelessWidget {
         if (s.type == 'course') {
           color = _classBg;
           titleText = 'Class in Progress';
-          eventContainer.add(_eventBox(AppColors.brightGreen, [
+          eventContainer.add(_eventBox(const Color(0xFFB63482), [
             _bold(_eventTitle(s)),
             if (s.instructors.isNotEmpty)
               _normal('Instructed by ${s.instructors.join(', ')}'),
@@ -117,14 +117,14 @@ class AvailabilityCard extends StatelessWidget {
         } else if (_isExam(s)) {
           color = _examBg;
           titleText = 'Exam in Progress';
-          eventContainer.add(_eventBox(AppColors.darkRed, [
+          eventContainer.add(_eventBox(const Color(0xFF532A7C), [
             _bold(_eventTitle(s)),
             if (s.contact_name.isNotEmpty)
               _normal('Reserved by ${s.contact_name}'),
           ]));
         } else {
           titleText = 'Event in Progress';
-          eventContainer.add(_eventBox(AppColors.blurple, [
+          eventContainer.add(_eventBox(const Color(0xFFC33131), [
             _bold(_eventTitle(s)),
             if (s.contact_name.isNotEmpty)
               _normal('Reserved by ${s.contact_name}'),

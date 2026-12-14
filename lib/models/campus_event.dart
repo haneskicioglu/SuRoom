@@ -56,9 +56,10 @@ class CampusEvent {
     );
   }
 
-  static List<CampusEvent> listFromJson(List<dynamic> list) => list
-      .map((e) => CampusEvent.fromJson(e as Map<String, dynamic>))
-      .toList();
+  static List<CampusEvent> listFromJson(List<dynamic> list) =>
+      list
+          .map((e) => CampusEvent.fromJson(e as Map<String, dynamic>))
+          .toList();
 
   Map<String, dynamic> toJson() {
     return {
@@ -81,3 +82,4 @@ class CampusEvent {
     };
   }
 }
+
