@@ -30,7 +30,7 @@ async function fetchSUIS(endpoint) {
     }
   });
   const bytes = Buffer.from(await response.arrayBuffer());
-  const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);;
+  const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   // API returns invalid JSON for some fields, so we need to repair it before parsing
   try {
     return JSON.parse(text);

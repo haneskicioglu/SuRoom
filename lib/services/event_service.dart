@@ -4,7 +4,7 @@ import '../models/campus_event.dart';
 
 class EventService {
   static const String _url =
-      'https://suroom.youcantdrop.com/searchevents?clubEvent=true';
+      'https://suroom.youcantdrop.com/api/searchevents?clubEvent=true';
 
   static const _excludedBuildings = {'KCC', 'OUT', 'SUNUM', 'ALT', 'COA', 'SC'};
   static const _cacheTime = Duration(minutes: 30);

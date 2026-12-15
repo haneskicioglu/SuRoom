@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/room.dart';
 
 class RoomService {
-  static const String _host = 'https://suroom.youcantdrop.com';
+  static const String _host = 'https://suroom.youcantdrop.com/api';
   static const _cacheTime = Duration(seconds: 1);
   static const _prefsKey = 'rooms_cache';
 

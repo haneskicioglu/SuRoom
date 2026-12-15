@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/schedule.dart';
 
 class ScheduleService {
-  static const String _host = 'https://suroom.youcantdrop.com';
+  static const String _host = 'https://suroom.youcantdrop.com/api';
   static const _cacheTime = Duration(minutes: 30);
 
   static final Map<String, (DateTime, List<Schedule>)> _memory = {};

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:SURoom/screens/room_schedule.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'deeplink_handler.dart';
+import 'dart:async';
 
 // Firebase
 import 'package:firebase_auth/firebase_auth.dart';
@@ -53,13 +55,41 @@ Future<void> main() async {
 }
 
 
-
-class SuRoomApp extends StatelessWidget {
+class SuRoomApp extends StatefulWidget {
   const SuRoomApp({super.key});
 
   @override
+  State<SuRoomApp> createState() => _SuRoomAppState();
+}
+class _SuRoomAppState extends State<SuRoomApp> {
+  final _navigatorKey = GlobalKey<NavigatorState>();
+  late final DeepLinkHandler _deepLinks;
+  StreamSubscription<User?>? _authSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _deepLinks = DeepLinkHandler(_navigatorKey);
+    unawaited(_deepLinks.start());
+
+    _authSubscription = FirebaseAuth.instance.userChanges().listen(
+      (user) => _deepLinks.setAuthenticated(user?.emailVerified == true),
+      onError: (Object error, StackTrace stackTrace) {
+        debugPrint('Auth state stream error: $error\n$stackTrace');
+      },
+    );
+  }
+  @override
+  void dispose() {
+    unawaited(_authSubscription?.cancel());
+    unawaited(_deepLinks.dispose());
+    super.dispose();
+  }
+  @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       title: 'SuRoom',
       debugShowCheckedModeBanner: false,
 

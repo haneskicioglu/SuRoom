@@ -13,6 +13,9 @@ if (!fs.existsSync("./config.json")) {
 const config = JSON.parse(fs.readFileSync("./config.json", "utf-8"));
 const crypto = require('crypto');
 const database = require('./database');
+var admin = require("firebase-admin");
+admin.initializeApp({ credential: admin.credential.cert(config.firebase) });
+
 const uploadEndpoints = [];
 let currentVersion = null;
 
@@ -109,82 +112,129 @@ const server = http.createServer(async function (req, res) {
             }
             else returnResponse(405, {}, { e: "Method not allowed. Please use POST." });
         }
-        else if (directory[0] === "version") {
-            returnResponse(200, {}, { version: currentVersion });
-        }
-        else if (directory[0] === "search") {
-            const room = await database.searchRooms(query?.building, query?.capacity)
-            const thisDate = new Intl.DateTimeFormat("en-CA", {timeZone: "Europe/Istanbul"}).format(new Date());
-            const events = await database.searchEvents(query?.building, undefined, thisDate, thisDate);
-            const roomIdsWithEvents = database.getCurrentEvents(room, events).map(r => {
-                if (r.currentEvent) {
-                    r.currentEvent = {
-                        eventName: r.currentEvent.eventName,
-                        occupier: r.currentEvent.occupier,
-                        isCourse: r.currentEvent.isCourse
-                    };
-                }
-                return r;
-            });
-            returnResponse(200, {}, roomIdsWithEvents);
-        }
-        else if (directory[0] === "room") {
-            if (directory.length < 2) returnResponse(400, {}, { e: "Missing building code!" });
-            else if (directory.length < 3) returnResponse(400, {}, { e: "Missing room code!" });
-            else {
-                const room = await database.getRoom(directory[1], directory[2]);
-                if (room === null) returnResponse(404, {}, { e: "Room not found!" });
-                else {
-                    const thisDate = new Intl.DateTimeFormat("en-CA", {timeZone: "Europe/Istanbul"}).format(new Date());
-                    const events = await database.searchEvents(directory[1], directory[2], thisDate, thisDate);
-                    const roomWithEvent = database.getCurrentEvents([room], events);
-                    console.log(roomWithEvent);
-                    if (roomWithEvent.length === 0) returnResponse(404, {}, { e: "Schedule not found!" });
-                    else {
-                        const roomData = roomWithEvent[0];
-                        roomData.schedule = events;
-                        returnResponse(200, {}, roomData);
+        else if (directory[0] === ".well-known") {
+            if (directory[1] === "assetlinks.json") {
+                returnResponse(200, { "Content-Type": "application/json" }, [{
+                    "relation": ["delegate_permission/common.handle_all_urls"],
+                    "target": {
+                        "namespace": "android_app",
+                        "package_name": "com.youcantdrop.suroom",
+                        "sha256_cert_fingerprints": ["D0:48:4F:01:A8:F4:28:A3:D9:D0:05:A6:A5:7C:86:7F:C8:13:2F:5E:EF:91:89:F6:6D:C1:B9:65:8D:EC:BD:CC"]
                     }
-                   
+                }]);
+            }
+            else if (directory[1] === "apple-app-site-association") {
+                returnResponse(200, { "Content-Type": "application/json" }, {
+                    "applinks": {
+                        "apps": [],
+                        "details": [{
+                            "appID": "787MA6925D.com.youcantdrop.suroom.app",
+                            "paths": ["*"]
+                        }]
+                    }
+                });
+            }
+        }
+        else if (directory[0] === "api") {
+            directory.shift();
+            if (directory[0] === "version") {
+                returnResponse(200, {}, { version: currentVersion });
+            }
+            else if (directory[0] === "search") {
+                const room = await database.searchRooms(query?.building, query?.capacity)
+                const thisDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date());
+                const events = await database.searchEvents(query?.building, undefined, thisDate, thisDate);
+                const roomIdsWithEvents = database.getCurrentEvents(room, events).map(r => {
+                    if (r.currentEvent) {
+                        r.currentEvent = {
+                            eventName: r.currentEvent.eventName,
+                            occupier: r.currentEvent.occupier,
+                            isCourse: r.currentEvent.isCourse
+                        };
+                    }
+                    return r;
+                });
+                returnResponse(200, {}, roomIdsWithEvents);
+            }
+            else if (directory[0] === "room") {
+                if (directory.length < 2) returnResponse(400, {}, { e: "Missing building code!" });
+                else if (directory.length < 3) returnResponse(400, {}, { e: "Missing room code!" });
+                else {
+                    const room = await database.getRoom(directory[1], directory[2]);
+                    if (room === null) returnResponse(404, {}, { e: "Room not found!" });
+                    else {
+                        const thisDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date());
+                        const events = await database.searchEvents(directory[1], directory[2], thisDate, thisDate);
+                        const roomWithEvent = database.getCurrentEvents([room], events);
+                        console.log(roomWithEvent);
+                        if (roomWithEvent.length === 0) returnResponse(404, {}, { e: "Schedule not found!" });
+                        else {
+                            const roomData = roomWithEvent[0];
+                            roomData.schedule = events;
+                            returnResponse(200, {}, roomData);
+                        }
+
+                    }
                 }
             }
-        }
-        else if (directory[0] === "schedule") {
-            if (directory.length < 2) returnResponse(400, {}, { e: "Missing building code!" });
-            else if (directory.length < 3) returnResponse(400, {}, { e: "Missing room code!" });
-            else {
-                const date = (directory.length < 4) ? new Intl.DateTimeFormat("en-CA", {timeZone: "Europe/Istanbul"}).format(new Date()) : directory[3];
-                if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) returnResponse(400, {}, { e: "Invalid date format! Please use YYYY-MM-DD." });
-                const events = await database.searchEvents(directory[1], directory[2], date, date);
-                returnResponse(200, {}, events);
+            else if (directory[0] === "schedule") {
+                if (directory.length < 2) returnResponse(400, {}, { e: "Missing building code!" });
+                else if (directory.length < 3) returnResponse(400, {}, { e: "Missing room code!" });
+                else {
+                    const date = (directory.length < 4) ? new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date()) : directory[3];
+                    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) returnResponse(400, {}, { e: "Invalid date format! Please use YYYY-MM-DD." });
+                    const events = await database.searchEvents(directory[1], directory[2], date, date);
+                    returnResponse(200, {}, events);
+                }
             }
-        }
-        // else if (directory[0] === "dbtest") {
-        //     returnResponse(200, {}, JSON.stringify(await database.getAllRooms(), null, 2));
-        // }
-        // else if (directory[0] === "allevents") {
-        //     returnResponse(200, {}, JSON.stringify(await database.getAllEvents(), null, 2));
-        // }
-        // else if (directory[0] === "update") {
-        //     returnResponse(200, {}, await database.fetchRooms());
-        // }
-        // else if (directory[0] === "updateevents") {
-        //     returnResponse(200, {}, await database.fetchEvents());
-        // }
-        else if (directory[0] === "searchevents") {
-            returnResponse(200, {}, await database.searchEvents(query?.building, query?.room, query?.startDate, query?.endDate, query?.clubEvent));
-        }
-        // else if (directory[0] === "login") {
-        //     returnResponse(200, {}, { e: "Login endpoint" });
-        // }
-        else if (directory[0] === "register") {
-            if (!query?.name) returnResponse(400, {}, { e: "Missing username!" });
-            const bool = await database.fetchSUIS("prod/sis_api.is_student_service.api_get_is_student?p_email="+query.name+"@sabanciuniv.edu")
-            const isStudent = bool?.status === 1;
-            returnResponse(200, {}, { exists: isStudent });
+            else if (directory[0] === "searchevents") {
+                returnResponse(200, {}, await database.searchEvents(query?.building, query?.room, query?.startDate, query?.endDate, query?.clubEvent));
+            }
+            else if (directory[0] === "register") {
+                if (req.method !== "POST") return returnResponse(405, {}, { e: "Method not allowed" });
+                if (!body.exists || !body.json) return returnResponse(400, {}, { e: "Invalid request body" });
+                const { email, password } = body.data;
+                if (!email || !password) return returnResponse(400, {}, { e: "Missing email or password" });
+                const bool = await database.fetchSUIS("prod/sis_api.is_student_service.api_get_is_student?p_email=" + encodeURIComponent(email.trim()));
+                const isStudent = bool?.status === 1;
+                if (!isStudent) return returnResponse(403, {}, { e: "Only Sabancı University students can register" });
+                try {
+                    const userRecord = await admin.auth().createUser({
+                        email: email,
+                        password: password,
+                    });
+                    return returnResponse(200, {}, { uid: userRecord.uid });
+                } catch (error) {
+                    if (error.code === 'auth/email-already-exists') {
+                        return returnResponse(409, {}, { e: "Email already exists" });
+                    }
+                    else if (error.code === 'auth/invalid-password') {
+                        return returnResponse(400, {}, { e: "Password doesn't meet the requirements" });
+                    }
+                    else if (error.code === 'auth/invalid-email') {
+                        return returnResponse(400, {}, { e: "Invalid email format" });
+                    }
+                    else if (error.code === 'auth/operation-not-allowed') {
+                        return returnResponse(500, {}, { e: "Operation not allowed. Please check your Firebase configuration." });
+                    }
+                    else if (error.code === 'auth/too-many-requests') {
+                        return returnResponse(429, {}, { e: "Too many requests. Please try again later." });
+                    }
+                    else if (error.code === 'auth/internal-error') {
+                        return returnResponse(500, {}, { e: "Internal error. Please try again later." });
+                    }
+                    else {
+                        console.error("Error creating new user:", error);
+                        return returnResponse(500, {}, { e: "Error creating new user" });
+                    }
+                }
+            }
+            else {
+                return returnResponse(404, {}, { e: "Endpoint not found" });
+            }
         }
         else {
-            returnResponse(404, {}, { e: "Endpoint not found" });
+            return returnResponse(404, {}, { e: "Endpoint not found" });
         }
     }
     catch (error) {

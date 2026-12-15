@@ -32,7 +32,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       String password,
       ) async {
     final url = Uri.parse(
-      'https://suroom.youcantdrop.com/register',
+      'https://suroom.youcantdrop.com/api/register',
     );
 
     final response = await http.post(
@@ -57,11 +57,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
       throw Exception('Server returned HTML instead of JSON.');
     }
 
-    if (response.statusCode != 200 &&
-        response.statusCode != 201) {
-      throw Exception(
-        'Registration failed (${response.statusCode}).',
-      );
+    if (response.statusCode != 200 && response.statusCode != 201) {
+      String? errorMessage;
+
+      try {
+        final decoded = jsonDecode(responseBody);
+        if (decoded is Map && decoded['e'] != null) {
+          errorMessage = decoded['e'].toString();
+        }
+      } on FormatException {
+        // responseBody wasn't valid JSON; fall back to status code message below
+      }
+
+      if (errorMessage != null && errorMessage.isNotEmpty) {
+        throw Exception('Unable to register: $errorMessage');
+      }
+
+      throw Exception('Registration failed (${response.statusCode}).');
     }
   }
   // THEME COLORS
@@ -112,7 +124,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
         pendingUser = credential.user;
       }
 
-      await pendingUser!.sendEmailVerification();
+      await pendingUser!.sendEmailVerification(
+        ActionCodeSettings(
+          url: 'https://suroom-cs310.firebaseapp.com/__/auth/action',
+          handleCodeInApp: true,
+          androidPackageName: 'com.youcantdrop.suroom',
+          androidInstallApp: true,
+          iOSBundleId: 'com.youcantdrop.suroom.app',
+        ),
+      );
 
       if (!mounted) return;
 
@@ -128,7 +148,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     } on FirebaseAuthException catch (e) {
       showMessage(e.message ?? 'Authentication failed.');
         } catch (e) {
-        showMessage(e.toString());
+        final message = e.toString().replaceFirst('Exception: ', '');
+        showMessage(message.isNotEmpty ? message : 'An error occurred.');
       } finally {
       if (mounted) {
         setState(() => isLoading = false);
