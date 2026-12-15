@@ -31,12 +31,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
       String email,
       String password,
       ) async {
-    final url = Uri.parse('https://bender.youcantdrop.com/register');
+    final url = Uri.parse(
+      'https://bender.youcantdrop.com/register',
+    );
 
     final response = await http.post(
       url,
       headers: {
         'Content-Type': 'application/json',
+        'Accept': 'application/json',
       },
       body: jsonEncode({
         'email': email,
@@ -44,11 +47,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
       }),
     ).timeout(const Duration(seconds: 15));
 
-    final data = jsonDecode(response.body);
+    debugPrint('Register status: ${response.statusCode}');
 
-    if (response.statusCode != 201 ||
-        data['success'] != true) {
-      throw Exception(data['e'] ?? 'Registration failed');
+    if (response.statusCode != 200 &&
+        response.statusCode != 201) {
+      throw Exception('Registration failed.');
     }
   }
   // THEME COLORS
@@ -88,18 +91,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     try {
       if (pendingUser == null) {
-        // Register through our backend.
         await registerBackend(email, password);
 
-        // Log in to the account created by our backend.
-        await registerBackend(email, password);
-
-        // Sign in to the account created by the backend.
         final credential = await FirebaseAuth.instance
             .signInWithEmailAndPassword(
           email: email,
           password: password,
         );
+
         pendingUser = credential.user;
       }
 
