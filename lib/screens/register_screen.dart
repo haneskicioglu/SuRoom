@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 
 import '../app_colors.dart';
 import '../theme_controller.dart';
@@ -25,6 +27,30 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   User? pendingUser;
 
+  Future<void> registerBackend(
+      String email,
+      String password,
+      ) async {
+    final url = Uri.parse('https://bender.youcantdrop.com/register');
+
+    final response = await http.post(
+      url,
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'email': email,
+        'password': password,
+      }),
+    ).timeout(const Duration(seconds: 15));
+
+    final data = jsonDecode(response.body);
+
+    if (response.statusCode != 201 ||
+        data['success'] != true) {
+      throw Exception(data['e'] ?? 'Registration failed');
+    }
+  }
   // THEME COLORS
 
   bool get _d => ThemeController.isDark.value;
@@ -62,12 +88,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     try {
       if (pendingUser == null) {
+        // Register through our backend.
+        await registerBackend(email, password);
+
+        // Log in to the account created by our backend.
+        await registerBackend(email, password);
+
+        // Sign in to the account created by the backend.
         final credential = await FirebaseAuth.instance
-            .createUserWithEmailAndPassword(
+            .signInWithEmailAndPassword(
           email: email,
           password: password,
         );
-
         pendingUser = credential.user;
       }
 
@@ -85,10 +117,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
       );
 
     } on FirebaseAuthException catch (e) {
-      showMessage(
-        e.message ?? 'Registration failed.',
-      );
-    } finally {
+      showMessage(e.message ?? 'Authentication failed.');
+        } catch (e) {
+        showMessage(e.toString());
+      } finally {
       if (mounted) {
         setState(() => isLoading = false);
       }
