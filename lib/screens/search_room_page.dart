@@ -206,7 +206,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
         return const Color(0xFFB63482);
       }
       if(_isExam(Schedule.fromJson(event))) {
-         return const Color(0xFF532A7C);                            // exam (pick your colour)
+         return const Color(0xFF532A7C);
     }
       if(_d){
         return const Color(0xFFFC8D83);
