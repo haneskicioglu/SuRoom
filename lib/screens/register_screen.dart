@@ -32,7 +32,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       String password,
       ) async {
     final url = Uri.parse(
-      'https://bender.youcantdrop.com/register',
+      'https://suroom.youcantdrop.com/register',
     );
 
     final response = await http.post(
@@ -49,9 +49,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     debugPrint('Register status: ${response.statusCode}');
 
+    final contentType = response.headers['content-type'] ?? '';
+    final responseBody = response.body.trimLeft();
+
+    if (contentType.toLowerCase().contains('text/html') ||
+        responseBody.startsWith('<')) {
+      throw Exception('Server returned HTML instead of JSON.');
+    }
+
     if (response.statusCode != 200 &&
         response.statusCode != 201) {
-      throw Exception('Registration failed.');
+      throw Exception(
+        'Registration failed (${response.statusCode}).',
+      );
     }
   }
   // THEME COLORS
