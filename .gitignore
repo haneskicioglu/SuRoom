@@ -127,3 +127,6 @@ firebase.json
 android/app/google-services.json
 ios/Runner/GoogleService-Info.plist
 lib/firebase_options.dart
+# Firebase AI agent skills
+.agents/
+skills-lock.json.agents/

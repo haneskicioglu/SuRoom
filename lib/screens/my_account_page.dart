@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
 import '../app_colors.dart';
 import '../theme_controller.dart';
 
@@ -8,142 +10,282 @@ class Accountpage extends StatelessWidget {
 
   const Accountpage({super.key, this.onBack});
 
-  @override
-  Widget build(BuildContext context) {
-    return _AccountpageContent(onBack: onBack);
+  // Get the user's name from Firebase or their email.
+  String getName(User? user) {
+    final displayName = user?.displayName?.trim();
+
+    if (displayName != null && displayName.isNotEmpty) {
+      return displayName;
+    }
+
+    final username = user?.email?.split('@').first ?? '';
+
+    final parts = username
+        .split(RegExp(r'[._-]+'))
+        .where((part) => part.isNotEmpty);
+
+    final name = parts.map((part) {
+      return part[0].toUpperCase() + part.substring(1);
+    }).join(' ');
+
+    return name.isEmpty ? 'SuRoom User' : name;
   }
-}
 
-class _AccountpageContent extends StatelessWidget {
-  final VoidCallback? onBack;
+  // Generate initials for the profile avatar.
+  String getInitials(String name) {
+    final parts = name.trim().split(RegExp(r'\s+'));
 
-  const _AccountpageContent({this.onBack});
+    return parts
+        .where((part) => part.isNotEmpty)
+        .take(2)
+        .map((part) => part[0].toUpperCase())
+        .join();
+  }
 
-  bool get _d => ThemeController.isDark.value;
+  // Edit and save the display name in Firebase.
+  Future<void> editProfile(
+      BuildContext context,
+      User user,
+      ) async {
+    String name = getName(user);
 
-  Widget settingsCard({
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Edit profile'),
+        content: TextFormField(
+          initialValue: name,
+          textCapitalization: TextCapitalization.words,
+          maxLength: 80,
+          onChanged: (value) => name = value,
+          decoration: const InputDecoration(
+            labelText: 'Full name',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+            },
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              if (name.trim().isNotEmpty) {
+                Navigator.pop(dialogContext, name.trim());
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+
+    if (newName == null) return;
+
+    try {
+      await user.updateDisplayName(newName);
+      await user.reload();
+
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Profile updated successfully'),
+        ),
+      );
+    } on FirebaseAuthException catch (e) {
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.message ?? 'Profile update failed'),
+        ),
+      );
+    }
+  }
+
+  // Log out and return to AuthGate.
+  Future<void> logout(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Log out'),
+        content: const Text(
+          'Are you sure you want to log out?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogContext, false);
+            },
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogContext, true);
+            },
+            child: const Text(
+              'Log out',
+              style: TextStyle(color: Colors.red),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !context.mounted) return;
+
+    final navigator = Navigator.of(
+      context,
+      rootNavigator: true,
+    );
+
+    try {
+      await FirebaseAuth.instance.signOut();
+
+      if (!navigator.mounted) return;
+
+      navigator.pushNamedAndRemoveUntil(
+        '/',
+            (route) => false,
+      );
+    } on FirebaseAuthException catch (e) {
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.message ?? 'Logout failed'),
+        ),
+      );
+    }
+  }
+
+  // Reusable settings row.
+  Widget settingsTile({
+    required IconData icon,
     required String title,
     required String description,
+    required Color textColor,
+    required Color accentColor,
     required VoidCallback onTap,
+    Widget? trailing,
   }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: AppColors.cream,
-        borderRadius: BorderRadius.circular(7),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(7),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    color: AppColors.teal,
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 11),
-                Text(
-                  description,
-                  style: TextStyle(
-                    color: AppColors.dark,
-                    fontSize: 13,
-                    height: 1.3,
-                  ),
-                ),
-              ],
-            ),
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: 6,
+      ),
+      leading: Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(
+          color: accentColor.withAlpha(25),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Icon(icon, color: accentColor),
+      ),
+      title: Text(
+        title,
+        style: TextStyle(
+          color: textColor,
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(
+          description,
+          style: TextStyle(
+            color: textColor.withAlpha(170),
+            fontSize: 12,
           ),
+        ),
+      ),
+      trailing: trailing ??
+          Icon(
+            Icons.chevron_right,
+            color: accentColor,
+          ),
+      onTap: onTap,
+    );
+  }
+
+  Widget sectionTitle(String title, Color color) {
+    return Padding(
+      padding: const EdgeInsets.only(
+        top: 24,
+        bottom: 10,
+        left: 4,
+      ),
+      child: Text(
+        title,
+        style: TextStyle(
+          color: color,
+          fontSize: 16,
+          fontWeight: FontWeight.bold,
         ),
       ),
     );
   }
 
-  Widget darkModeCard() {
-    return ValueListenableBuilder<bool>(
-      valueListenable: ThemeController.isDark,
-      builder: (context, dark, _) => Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: Material(
-          color: AppColors.cream,
-          borderRadius: BorderRadius.circular(7),
-          child: InkWell(
-            onTap: () => ThemeController.setDark(!dark),
-            borderRadius: BorderRadius.circular(7),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 15, 8, 15),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Dark Mode',
-                          style: TextStyle(
-                            color: AppColors.teal,
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 11),
-                        Text(
-                          'Use a dark color theme across the app.',
-                          style: TextStyle(
-                            color: AppColors.dark,
-                            fontSize: 13,
-                            height: 1.3,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Switch(
-                    value: dark,
-                    activeColor: dark ? AppColors.onLime : AppColors.cream,
-                    activeTrackColor: AppColors.teal,
-                    onChanged: ThemeController.setDark,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+  Widget settingsGroup({
+    required Color color,
+    required List<Widget> children,
+  }) {
+    return Material(
+      color: color,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: Column(children: children),
+    );
+  }
+
+  void comingSoon(BuildContext context, String title) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$title coming soon')),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 80,
-        backgroundColor: AppColors.blue_background,
-        surfaceTintColor: AppColors.blue_background,
-        systemOverlayStyle: SystemUiOverlayStyle(
-          statusBarColor: AppColors.blue_background,
-          statusBarIconBrightness: _d ? Brightness.light : Brightness.dark,
-          statusBarBrightness: _d ? Brightness.dark : Brightness.light,
-        ),
-        title: Text(
-          'Settings',
-          style: TextStyle(
-            fontSize: 30,
-            fontWeight: FontWeight.w700,
-            color: AppColors.dark,
-          ),
-        ),
-        leading: Row(
-          children: [
-            IconButton(
-              icon: Icon(Icons.arrow_back_ios_new,
-                  color: AppColors.dark, size: 22),
+    return ValueListenableBuilder<bool>(
+      valueListenable: ThemeController.isDark,
+      builder: (context, dark, _) {
+        final backgroundColor = dark
+            ? const Color(0xFF1B252A)
+            : AppColors.blue_background;
+
+        final cardColor = dark
+            ? const Color(0xFF29363D)
+            : AppColors.cream;
+
+        final textColor = dark
+            ? Colors.white
+            : AppColors.dark;
+
+        final accentColor = dark
+            ? const Color(0xFF8BC9B2)
+            : AppColors.teal;
+
+        return Scaffold(
+          backgroundColor: backgroundColor,
+
+          appBar: AppBar(
+            toolbarHeight: 80,
+            backgroundColor: backgroundColor,
+            surfaceTintColor: Colors.transparent,
+            systemOverlayStyle: dark
+                ? SystemUiOverlayStyle.light
+                : SystemUiOverlayStyle.dark,
+
+            leading: IconButton(
+              icon: Icon(
+                Icons.arrow_back_ios_new,
+                color: textColor,
+              ),
               onPressed: () {
                 if (onBack != null) {
                   onBack!();
@@ -152,68 +294,332 @@ class _AccountpageContent extends StatelessWidget {
                 }
               },
             ),
-          ],
-        ),
-      ),
-      body: Container(
-        color: AppColors.blue_background,
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
 
-                darkModeCard(),
-
-
-                settingsCard(
-                  title: 'Notifications',
-                  description: 'Notification settings regarding upcoming '
-                      'events, upcoming reserved rooms, etc.',
-                  onTap: () {
-                    Navigator.pushNamed(context, '/notifications');
-                  },
-                ),
-
-
-                settingsCard(
-                  title: 'Privacy Settings',
-                  description: 'Location accuracy setup, event privacy '
-                      'settings, etc.',
-                  onTap: () {
-                    // TODO: Open privacy settings page.
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Privacy Settings')),
-                    );
-                  },
-                ),
-
-
-                settingsCard(
-                  title: 'Co-Host Privacy',
-                  description: 'Permissions for other club board members '
-                      'to co-host events on your reserved rooms',
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Co-Host Privacy')),
-                    );
-                  },
-                ),
-
-                settingsCard(
-                  title: 'Debug Location',
-                  description:
-                  'Debug location settings for development purposes.',
-                  onTap: () {
-                    Navigator.pushNamed(context, '/sensor_debug');
-                  },
-                ),
-              ],
+            title: Text(
+              'My Account',
+              style: TextStyle(
+                fontSize: 28,
+                fontWeight: FontWeight.w700,
+                color: textColor,
+              ),
             ),
           ),
-        ),
-      ),
+
+          body: StreamBuilder<User?>(
+            stream: FirebaseAuth.instance.userChanges(),
+            initialData: FirebaseAuth.instance.currentUser,
+
+            builder: (context, snapshot) {
+              final user = snapshot.data;
+              final name = getName(user);
+
+              return SafeArea(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    20, 8, 20, 24,
+                  ),
+                  children: [
+
+                    // PROFILE CARD
+                    Container(
+                      padding: const EdgeInsets.all(22),
+                      decoration: BoxDecoration(
+                        color: cardColor,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Column(
+                        children: [
+
+                          // PROFILE AVATAR
+                          CircleAvatar(
+                            radius: 42,
+                            backgroundColor: AppColors.teal,
+                            child: Text(
+                              getInitials(name),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 30,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+
+                          const SizedBox(height: 14),
+
+                          // FULL NAME
+                          Text(
+                            name,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: textColor,
+                              fontSize: 24,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+
+                          const SizedBox(height: 5),
+
+                          Text(
+                            'Sabancı University',
+                            style: TextStyle(
+                              color: textColor.withAlpha(160),
+                              fontSize: 13,
+                            ),
+                          ),
+
+                          const SizedBox(height: 12),
+
+                          // EMAIL VERIFICATION STATUS
+                          Row(
+                            mainAxisAlignment:
+                            MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                user?.emailVerified == true
+                                    ? Icons.verified_user
+                                    : Icons.gpp_maybe_outlined,
+                                size: 18,
+                                color: user?.emailVerified == true
+                                    ? accentColor
+                                    : Colors.orange,
+                              ),
+
+                              const SizedBox(width: 6),
+
+                              Text(
+                                user?.emailVerified == true
+                                    ? 'Email verified'
+                                    : 'Email not verified',
+                                style: TextStyle(
+                                  color:
+                                  user?.emailVerified == true
+                                      ? accentColor
+                                      : Colors.orange,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+
+                          const SizedBox(height: 18),
+                          const Divider(),
+                          const SizedBox(height: 8),
+
+                          // EMAIL ADDRESS
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.email_outlined,
+                                color: accentColor,
+                                size: 21,
+                              ),
+
+                              const SizedBox(width: 12),
+
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment:
+                                  CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'University email',
+                                      style: TextStyle(
+                                        color:
+                                        textColor.withAlpha(150),
+                                        fontSize: 11,
+                                      ),
+                                    ),
+
+                                    const SizedBox(height: 4),
+
+                                    Text(
+                                      user?.email ?? 'Not logged in',
+                                      style: TextStyle(
+                                        color: textColor,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+
+                          const SizedBox(height: 18),
+
+                          // EDIT PROFILE BUTTON
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: user == null
+                                  ? null
+                                  : () => editProfile(context, user),
+                              icon: const Icon(
+                                Icons.edit_outlined,
+                                size: 18,
+                              ),
+                              label: const Text('Edit profile'),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: accentColor,
+                                side: BorderSide(
+                                  color: accentColor,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius:
+                                  BorderRadius.circular(10),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // PREFERENCES
+                    sectionTitle('Preferences', textColor),
+
+                    settingsGroup(
+                      color: cardColor,
+                      children: [
+                        settingsTile(
+                          icon: Icons.dark_mode_outlined,
+                          title: 'Dark Mode',
+                          description: 'Change the app appearance',
+                          textColor: textColor,
+                          accentColor: accentColor,
+                          onTap: () {
+                            ThemeController.setDark(!dark);
+                          },
+                          trailing: Switch(
+                            value: dark,
+                            activeTrackColor: AppColors.teal,
+                            onChanged: ThemeController.setDark,
+                          ),
+                        ),
+
+                        const Divider(height: 1, indent: 70),
+
+                        settingsTile(
+                          icon: Icons.notifications_outlined,
+                          title: 'Notifications',
+                          description: 'Events and room reservations',
+                          textColor: textColor,
+                          accentColor: accentColor,
+                          onTap: () {
+                            Navigator.pushNamed(
+                              context,
+                              '/notifications',
+                            );
+                          },
+                        ),
+
+                        const Divider(height: 1, indent: 70),
+
+                        settingsTile(
+                          icon: Icons.shield_outlined,
+                          title: 'Privacy Settings',
+                          description: 'Location and event privacy',
+                          textColor: textColor,
+                          accentColor: accentColor,
+                          onTap: () {
+                            comingSoon(context, 'Privacy Settings');
+                          },
+                        ),
+
+                        const Divider(height: 1, indent: 70),
+
+                        settingsTile(
+                          icon: Icons.groups_outlined,
+                          title: 'Co-Host Privacy',
+                          description: 'Manage co-host permissions',
+                          textColor: textColor,
+                          accentColor: accentColor,
+                          onTap: () {
+                            comingSoon(context, 'Co-Host Privacy');
+                          },
+                        ),
+                      ],
+                    ),
+
+                    // DEVELOPER SETTINGS
+                    sectionTitle('Developer', textColor),
+
+                    settingsGroup(
+                      color: cardColor,
+                      children: [
+                        settingsTile(
+                          icon: Icons.location_on_outlined,
+                          title: 'Debug Location',
+                          description: 'Location and sensor debugging',
+                          textColor: textColor,
+                          accentColor: accentColor,
+                          onTap: () {
+                            Navigator.pushNamed(
+                              context,
+                              '/sensor_debug',
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 28),
+
+                    // LOGOUT BUTTON
+                    SizedBox(
+                      height: 50,
+                      child: OutlinedButton.icon(
+                        onPressed: user == null
+                            ? () => Navigator.pushNamedAndRemoveUntil(
+                          context,
+                          '/',
+                              (route) => false,
+                        )
+                            : () => logout(context),
+                        icon: Icon(
+                          user == null
+                              ? Icons.login
+                              : Icons.logout,
+                        ),
+                        label: Text(
+                          user == null ? 'Log in' : 'Log out',
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: cardColor,
+                          foregroundColor: user == null
+                              ? accentColor
+                              : Colors.redAccent,
+                          side: BorderSide(
+                            color: user == null
+                                ? accentColor
+                                : Colors.redAccent,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius:
+                            BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 24),
+
+                    Text(
+                      'SuRoom · Sabancı University',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: textColor.withAlpha(130),
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 }

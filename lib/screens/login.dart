@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import '../app_colors.dart';
 import '../theme_controller.dart';
+import 'register_screen.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -33,13 +36,49 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void login() {
-    if (_formKey.currentState!.validate()) {
-      // Demo login. Real authentication goes here.
+  Future<void> login() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    final username = emailController.text.trim();
+    final email = '$username@sabanciuniv.edu';
+    final password = passwordController.text;
+    final remember = rememberMe;
+
+    try {
+      final result = await FirebaseAuth.instance
+          .signInWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+
+      debugPrint('Login successful: ${result.user?.uid}');
+      debugPrint('Verified: ${result.user?.emailVerified}');
+
+      final prefs = await SharedPreferences.getInstance();
+
+      await prefs.setBool('rememberMe', remember);
+
+      if (remember) {
+        await prefs.setString('username', username);
+      } else {
+        await prefs.remove('username');
+      }
+
+      if (!mounted) return;
+
       Navigator.pushNamedAndRemoveUntil(
         context,
         '/',
             (route) => false,
+      );
+
+    } on FirebaseAuthException catch (e) {
+      debugPrint('Login error: ${e.code}');
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message ?? 'Login failed')),
       );
     }
   }
@@ -373,6 +412,28 @@ class _LoginScreenState extends State<LoginScreen> {
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+
+                        Center(
+                          child: TextButton(
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => const RegisterScreen(),
+                                ),
+                              );
+                            },
+                            child: Text(
+                              'Don\'t have an account? Register',
+                              style: TextStyle(
+                                color: AppColors.teal,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
