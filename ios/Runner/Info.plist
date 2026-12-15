@@ -28,6 +28,8 @@
 	<true/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
+		<key>NSLocationWhenInUseUsageDescription</key>
+		<string>This app needs access to your location to show nearby features.</string>
 		<key>UIApplicationSupportsMultipleScenes</key>
 		<false/>
 		<key>UISceneConfigurations</key>
@@ -46,8 +48,6 @@
 				</dict>
 			</array>
 		</dict>
-		<key>NSLocationWhenInUseUsageDescription</key>
-        <string>This app needs access to your location to show nearby features.</string>
 	</dict>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>

@@ -25,6 +25,7 @@ import 'screens/sensor_debug.dart';
 import 'theme_controller.dart';
 import 'services/auth_gate.dart';
 
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -50,6 +51,8 @@ Future<void> main() async {
   // Start application
   runApp(const SuRoomApp());
 }
+
+
 
 class SuRoomApp extends StatelessWidget {
   const SuRoomApp({super.key});
@@ -86,3 +89,4 @@ class SuRoomApp extends StatelessWidget {
     );
   }
 }
+

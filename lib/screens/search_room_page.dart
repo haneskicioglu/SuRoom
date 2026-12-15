@@ -200,12 +200,18 @@ class _SearchPageContentState extends State<_SearchPageContent> {
     else if (room.availability == 'RESERVED') {
       final event = room.currentEvent;
       if ( event?['isCourse'] == 1){
+        if(_d){
+          return const Color(0xFFFFAAD3);
+        }
         return const Color(0xFFB63482);
       }
       if(_isExam(Schedule.fromJson(event))) {
          return const Color(0xFF532A7C);                            // exam (pick your colour)
     }
-      return const Color(0xFFC33131);
+      if(_d){
+        return const Color(0xFFFC8D83);
+      }
+      return const Color(0xFFFE6F6F);
     }
     else if (room.availability == 'CLAIMED') {
       return const Color(0xFF8D7B47);
