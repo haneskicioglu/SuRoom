@@ -126,8 +126,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
       await pendingUser!.sendEmailVerification(
         ActionCodeSettings(
-          url: 'https://suroom-cs310.firebaseapp.com/__/auth/action',
+          url: 'https://auth.suroom.youcantdrop.com/',
           handleCodeInApp: true,
+          linkDomain: 'auth.suroom.youcantdrop.com',
           androidPackageName: 'com.youcantdrop.suroom',
           androidInstallApp: true,
           iOSBundleId: 'com.youcantdrop.suroom.app',

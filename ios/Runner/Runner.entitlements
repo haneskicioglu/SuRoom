@@ -6,6 +6,7 @@
 	<array>
 		<string>applinks:suroom.youcantdrop.com</string>
 		<string>applinks:suroom-cs310.firebaseapp.com</string>
+		<string>applinks:auth.suroom.youcantdrop.com</string>
 	</array>
 </dict>
 </plist>

@@ -34,6 +34,10 @@
                     android:pathPrefix="/" />
                 <data
                     android:scheme="https"
+                    android:host="auth.suroom.youcantdrop.com"
+                    android:pathPrefix="/" />
+                <data
+                    android:scheme="https"
                     android:host="suroom-cs310.firebaseapp.com"
                     android:pathPrefix="/" />
             </intent-filter>

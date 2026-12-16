@@ -18,7 +18,11 @@ class DeepLinkHandler {
   bool _authenticated = false;
   bool _dispatching = false;
   Uri? _firebaseActionUri(Uri incoming) {
-    const host = 'suroom-cs310.firebaseapp.com';
+    const allowedHosts = {
+      'auth.suroom.youcantdrop.com',
+      'suroom-cs310.firebaseapp.com',
+    };
+
     final path =
         incoming.pathSegments.where((part) => part.isNotEmpty).join('/');
 
@@ -31,7 +35,7 @@ class DeepLinkHandler {
 
     if (action == null ||
         action.scheme != 'https' ||
-        action.host != host ||
+        !allowedHosts.contains(action.host) ||
         action.pathSegments.where((part) => part.isNotEmpty).join('/') !=
             '__/auth/action') {
       return null;
@@ -39,8 +43,7 @@ class DeepLinkHandler {
 
     return action;
   }
-  bool _isEmailVerificationLink(Uri uri) =>
-    _firebaseActionUri(uri) != null;
+  bool _isEmailVerificationLink(Uri uri) => _firebaseActionUri(uri) != null;
   Future<void> _handleEmailVerification(Uri uri) async {
     final params = _firebaseActionUri(uri)!.queryParameters ?? {};
     if (params['mode'] != 'verifyEmail') {
@@ -130,7 +133,7 @@ class DeepLinkHandler {
   }
 
   Future<void> _open(Uri uri) async {
-    if (uri.scheme != 'https' || (uri.host != 'suroom.youcantdrop.com' && uri.host != 'suroom-cs310.firebaseapp.com')) {
+    if (uri.scheme != 'https' || (uri.host != 'suroom.youcantdrop.com' && uri.host != 'suroom-cs310.firebaseapp.com' && uri.host != 'auth.suroom.youcantdrop.com')) {
       throw FormatException('Unsupported link host.');
     }
 
