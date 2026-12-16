@@ -753,7 +753,7 @@ async function searchRooms(building, capacity) {
 module.exports.searchRooms = searchRooms;
 async function getRoom(building, code) {
   try {
-    const [rows] = await pool.promise().execute('SELECT * FROM room WHERE building = ? AND code = ?', [building, code]);
+    const [rows] = await pool.promise().execute('SELECT r.*, c.user AS claimer, c.until AS claimUntil, c.reason AS claimReason, c.start AS claimStart, c.lastConfirmed AS claimLastConfirmed FROM room AS r LEFT JOIN claim AS c ON r.building = c.building AND r.code = c.room WHERE building = ? AND code = ?', [building, code]);
     if (rows.length === 0) {
       return null;
     }
@@ -826,3 +826,112 @@ function getCurrentEvents(rooms, events) {
   return rooms;
 }
 module.exports.getCurrentEvents = getCurrentEvents;
+async function getUser(email) {
+  try {
+    const [rows] = await pool.promise().execute('SELECT * FROM user WHERE email = ?', [email]);
+    if (rows.length === 0) {
+      return null;
+    }
+    const [clubs] = await pool.promise().execute('SELECT c.name, c.url, c.code FROM club_memberships m JOIN clubs c ON m.club = c.url WHERE m.email = ?', [email]);
+    if (clubs.length === 0) {
+      rows[0].clubs = [];
+    }
+    else {
+      rows[0].clubs = clubs.map(club => ({
+        name: club.name,
+        url: club.url,
+        code: club.code
+      }));
+    }
+    if (rows[0].settings) {
+      try {
+        rows[0].settings = JSON.parse(rows[0].settings);
+      }
+      catch (error) {
+        console.error("DATABASE > Error parsing user settings:", error);
+        rows[0].settings = {};
+      }
+    }
+    else {
+      rows[0].settings = {};
+    }
+    return rows[0];
+  }
+  catch (error) {
+    console.error("DATABASE > Error fetching user:", error);
+    throw error;
+  }
+}
+module.exports.getUser = getUser;
+async function createUser(email) {
+  try {
+    const namepart = email.split("@")[0].replaceAll(".", " ").replaceAll("_", " ").split(" ").map(part => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
+    const [result] = await pool.promise().execute('INSERT INTO user (email, name) VALUES (?, ?)', [email, namepart]);
+    if (result.affectedRows === 0) {
+      throw new Error(`Failed to create user with email: ${email}`);
+    }
+    return true;
+  }
+  catch (error) {
+    console.error("DATABASE > Error creating user:", error);
+    return false;
+  }
+}
+module.exports.createUser = createUser;
+async function updateUser(email, data) {
+  try {
+    if (data.settings) {
+      data.settings = JSON.stringify(data.settings);
+    }
+    const connection = await pool.promise().getConnection();
+    try {
+      await connection.beginTransaction();
+      if (data.settings) {
+        const [settingsResult] = await connection.execute('UPDATE user SET settings = ? WHERE email = ?', [data.settings, email]);
+        if (settingsResult.affectedRows === 0) {
+          throw new Error(`Failed to update settings`);
+        }
+      }
+      if (data.preferredClub !== undefined) {
+        const [clubResult] = await connection.execute('UPDATE user SET preferredClub = ? WHERE email = ?', [data.preferredClub, email]);
+        if (clubResult.affectedRows === 0) {
+          throw new Error(`Failed to update preferred club`);
+        }
+      }
+      if (data.name) {
+        const [nameResult] = await connection.execute('UPDATE user SET name = ? WHERE email = ?', [data.name, email]);
+        if (nameResult.affectedRows === 0) {
+          throw new Error(`Failed to update name`);
+        }
+      }
+      const [newRow] = await connection.execute('SELECT * FROM user WHERE email = ?', [email]);
+      if (newRow.length === 0) {
+        throw new Error(`Failed to fetch updated user`);
+      }
+      await connection.commit();
+      return newRow[0];
+    }
+    catch (error) {
+      await connection.rollback();
+      throw error;
+    }
+    finally {
+      await connection.release();
+    }
+  }
+  catch (error) {
+    console.error("DATABASE > Error updating user:", error);
+    return false;
+  }
+}
+module.exports.updateUser = updateUser;
+async function claimRoom(user, building, room, reason, until) {
+  try {
+    await pool.promise().execute('INSERT INTO claim (user, building, room, reason, until) VALUES (?, ?, ?, ?, ?)', [user, building, room, reason, until]);
+  }
+  catch (error) {
+    console.error("DATABASE > Error claiming room:", error);
+    throw error;
+  }
+}
+module.exports.claimRoom = claimRoom;

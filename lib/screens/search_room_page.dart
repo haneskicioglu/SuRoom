@@ -5,7 +5,6 @@ import '../theme_controller.dart';
 import '../models/room.dart';
 import '../services/room_service.dart';
 import '../models/schedule.dart';
-import '../services/schedule_service.dart';
 
 class SearchPage extends StatelessWidget {
   final VoidCallback? onBack;
@@ -34,7 +33,6 @@ class _SearchPageContentState extends State<_SearchPageContent> {
 
 
   bool get _d => ThemeController.isDark.value;
-  Color get _cardBar => _d ? AppColors.teal : AppColors.green;
 
 
   String building = 'Any building';

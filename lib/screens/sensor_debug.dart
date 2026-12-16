@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'dart:io';
 import 'dart:async';
 import 'package:geolocator/geolocator.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 class SensorDebugScreen extends StatefulWidget {
   const SensorDebugScreen({super.key});
@@ -20,16 +22,68 @@ class _SensorDebugScreenState extends State<SensorDebugScreen> {
     _startLocationUpdates();
   }
 
+  Future<bool> _requestBackgroundPermissions() async {
+    // 1. Request foreground location
+    final whenInUseStatus = await Permission.locationWhenInUse.request();
+    if (!whenInUseStatus.isGranted) {
+      if (whenInUseStatus.isPermanentlyDenied) await openAppSettings();
+      return false;
+    }
 
-  void _startLocationUpdates() {
-    const LocationSettings locationSettings = LocationSettings(
-      accuracy: LocationAccuracy.high,
-      distanceFilter: 1,
-    );
+    // 2. Request background location
+    final alwaysStatus = await Permission.locationAlways.request();
+    if (!alwaysStatus.isGranted) {
+      // Android 11+ often sends users straight to settings for "Allow all the time"
+      await openAppSettings();
+      return false;
+    }
+
+    // 3. On Android 13+, request notification permission for the foreground service banner
+    if (Platform.isAndroid) {
+      await Permission.notification.request();
+    }
+
+    return true;
+  }
+  Future<void> _startLocationUpdates() async {
+    final hasPermission = await _requestBackgroundPermissions();
+    if (!hasPermission) {
+      if (mounted) {
+        setState(() => _location = 'Background ("Always") location permission denied.');
+      }
+      return;
+    }
+    late LocationSettings locationSettings;
+    if (Platform.isAndroid) {
+      locationSettings = AndroidSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 1,
+        foregroundNotificationConfig: const ForegroundNotificationConfig(
+          notificationTitle: "Location Tracking Active",
+          notificationText: "Tracking location in background",
+          enableWakeLock: true,
+        ),
+      );
+    } else if (Platform.isIOS) {
+      locationSettings = AppleSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 1,
+        pauseLocationUpdatesAutomatically: false,
+        showBackgroundLocationIndicator: true,
+      );
+    } else {
+      locationSettings = const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 1,
+      );
+    }
     _positionStreamSubscription = Geolocator.getPositionStream(locationSettings: locationSettings).listen((Position position) {
-      setState(() {
-        _location = 'Lat: ${position.latitude}, Lon: ${position.longitude}\nAlt: ${position.altitude}, Acc: ${position.accuracy}';
-      });
+      if (mounted) {
+        setState(() {
+          _location = 'Lat: ${position.latitude}, Lon: ${position.longitude}\nAlt: ${position.altitude}, Acc: ${position.accuracy}';
+        });
+      }
+      debugPrint('BG Location: ${position.latitude}, ${position.longitude}');
     });
   }
 

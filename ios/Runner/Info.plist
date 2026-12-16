@@ -30,6 +30,10 @@
 	<dict>
 		<key>NSLocationWhenInUseUsageDescription</key>
 		<string>This app needs access to your location to show nearby features.</string>
+		<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+		<string>This app needs access to your location at all times for checking in with your claimed room.</string>
+		<key>NSLocationAlwaysUsageDescription</key>
+		<string>This app needs access to your location at all times for checking in with your claimed room.</string>
 		<key>UIApplicationSupportsMultipleScenes</key>
 		<false/>
 		<key>UISceneConfigurations</key>

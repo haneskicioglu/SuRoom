@@ -45,7 +45,7 @@ class DeepLinkHandler {
   }
   bool _isEmailVerificationLink(Uri uri) => _firebaseActionUri(uri) != null;
   Future<void> _handleEmailVerification(Uri uri) async {
-    final params = _firebaseActionUri(uri)!.queryParameters ?? {};
+    final params = _firebaseActionUri(uri)!.queryParameters;
     if (params['mode'] != 'verifyEmail') {
       throw FormatException('Unsupported email action.');
     }

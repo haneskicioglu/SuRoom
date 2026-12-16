@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS `claim` (
 	`user` VARCHAR(255) NOT NULL,
 	`building` VARCHAR(255) NOT NULL,
 	`room` VARCHAR(255) NOT NULL,
-	`until` TIMESTAMP NOT NULL,
+	`until` TIMESTAMP,
 	`reason` TEXT(65535),
 	`start` TIMESTAMP,
 	`lastConfirmed` TIMESTAMP,

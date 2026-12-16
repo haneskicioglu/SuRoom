@@ -39,8 +39,14 @@ Future<void> main() async {
   // Debug authentication persistence
   final prefs = await SharedPreferences.getInstance();
 
-  final user = await FirebaseAuth.instance
-      .authStateChanges().first;
+  final user = await FirebaseAuth.instance.authStateChanges().first;
+
+  if (user != null) {
+    await user.reload();
+  }
+  if (user != null && user.emailVerified) {
+    final String? token = await user.getIdToken();
+  }
 
   debugPrint('Remember me: ${prefs.getBool('rememberMe')}');
   debugPrint('Saved username: ${prefs.getString('username')}');

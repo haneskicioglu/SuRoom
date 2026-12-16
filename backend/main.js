@@ -137,8 +137,59 @@ const server = http.createServer(async function (req, res) {
         }
         else if (directory[0] === "api") {
             directory.shift();
+            const user = await (async () => {
+                if (!req.headers.authorization) return null;
+                try {
+                    const decodedToken = await admin.auth().verifyIdToken(req.headers.authorization);
+                    return {
+                        uid: decodedToken.uid,
+                        email: decodedToken.email,
+                        emailVerified: decodedToken.email_verified,
+                    };
+                }
+                catch (error) {
+                    console.error("SUROOM-BACKEND > Error verifying Firebase ID token:", error);
+                    return null;
+                }
+            })();
             if (directory[0] === "version") {
                 returnResponse(200, {}, { version: currentVersion });
+            }
+            else if (directory[0] === "me") {
+                if (!user) return returnResponse(401, {}, { e: "Unauthorized. Please provide a valid Firebase ID token in the Authorization header." });
+                const userRecord = await (async () => {
+                    let record = await database.getUser(user.email);
+                    if (!record) {
+                        await database.createUser(user.email);
+                        record = await database.getUser(user.email);
+                    }
+                    return record;
+                })();
+                if (req.method === "GET") {
+                    returnResponse(200, {}, { email: user.email, emailVerified: user.emailVerified, ...userRecord });
+                }
+                else if (req.method === "PATCH") {
+                    if (!body.exists || !body.json) return returnResponse(400, {}, { e: "Invalid request body" });
+                    if (body.data.preferredClub === undefined && !body.data.settings && !body.data.name) return returnResponse(400, {}, { e: "Missing fields to update" });
+                    if (body.data.preferredClub !== undefined) {
+                        if (body.data.preferredClub !== null && !userRecord.clubs.some(c => c.url === body.data.preferredClub)) {
+                            return returnResponse(400, {}, { e: "You are not a member of the specified club" });
+                        }
+                    }
+                    if (body.data.name) {
+                        if (typeof body.data.name !== "string" || body.data.name.trim().length === 0) return returnResponse(400, {}, { e: "Invalid name" });
+                        if (userRecord.clubs.length) return returnResponse(403, {}, { e: "Board members of student clubs are not allowed to change their names" });
+                    }
+                    if (body.data.settings) {
+                        if (typeof body.data.settings !== "object") return returnResponse(400, {}, { e: "Invalid settings" });
+                        body.data.settings = { ...userRecord.settings, ...body.data.settings };
+                        // settings validation can be added here if needed
+                    }
+                    const userUpdateResult = await database.updateUser(user.email, body.data);
+                    if (!userUpdateResult) return returnResponse(500, {}, { e: "Error updating user" });
+                    returnResponse(200, {}, { email: user.email, emailVerified: user.emailVerified, ...userUpdateResult });
+                }
+                else return returnResponse(405, {}, { e: "Method not allowed" });
             }
             else if (directory[0] === "search") {
                 const room = await database.searchRooms(query?.building, query?.capacity)
@@ -227,6 +278,22 @@ const server = http.createServer(async function (req, res) {
                         console.error("Error creating new user:", error);
                         return returnResponse(500, {}, { e: "Error creating new user" });
                     }
+                }
+            }
+            else if (directory[0] === "claimroom") {
+                if (!user) return returnResponse(401, {}, { e: "Unauthorized. Please provide a valid Firebase ID token in the Authorization header." });
+                if (req.method !== "POST") return returnResponse(405, {}, { e: "Method not allowed" });
+                if (!body.exists || !body.json) return returnResponse(400, {}, { e: "Invalid request body" });
+                const room = await database.getRoom(body.data.building, body.data.room);
+                if (!room) return returnResponse(404, {}, { e: "Room not found" });
+                try {
+                    const claimResult = await database.claimRoom(user.email, body.data.building, body.data.room, body.data.until, body.data.reason);
+                    if (!claimResult) return returnResponse(500, {}, { e: "Error claiming room" });
+                    return returnResponse(200, {}, { e: "Room claimed successfully" });
+                }
+                catch (error) {
+                    console.error("SUROOM-BACKEND > Error claiming room:", error);
+                    return returnResponse(500, {}, { e: "Error claiming room" });
                 }
             }
             else {

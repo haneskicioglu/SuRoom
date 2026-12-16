@@ -1,9 +1,10 @@
 
 class User {
-  final String name;
+  String name;
   final String email;
-  bool isBoardMember = false;
+  dynamic settings;
+  String? preferredClub;
+  List<dynamic>? clubs;
 
-
-  User({required this.name, required this.email,   required this.isBoardMember });
+  User({required this.name, required this.email, preferredClub, settings, clubs});
 }
