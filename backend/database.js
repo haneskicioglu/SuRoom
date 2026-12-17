@@ -835,6 +835,18 @@ async function getUser(email) {
       return null;
     }
     const [clubs] = await pool.promise().execute('SELECT c.name, c.url, c.code FROM club_memberships m JOIN clubs c ON m.club = c.url WHERE m.email = ?', [email]);
+    const [claims] = await pool.promise().execute('SELECT * FROM claim WHERE user = ?', [email]);
+    rows[0].claim = null;
+    if (claims.length > 0) {
+      rows[0].claim = {
+        building: claims[0].building,
+        room: claims[0].room,
+        reason: claims[0].reason,
+        until: claims[0].until,
+        start: claims[0].start,
+        lastConfirmed: claims[0].lastConfirmed
+      };
+    }
     if (clubs.length === 0) {
       rows[0].clubs = [];
     }
@@ -929,7 +941,8 @@ async function updateUser(email, data) {
 module.exports.updateUser = updateUser;
 async function claimRoom(user, building, room, reason, until) {
   try {
-    await pool.promise().execute('INSERT INTO claim (user, building, room, reason, until) VALUES (?, ?, ?, ?, ?)', [user, building, room, reason, until]);
+    const rightNow = new Date().getTime();
+    await pool.promise().execute('INSERT INTO claim (user, building, room, reason, until, start, lastConfirmed) VALUES (?, ?, ?, ?, ?, ?, ?)', [user, building, room, reason, until, rightNow, rightNow]);
   }
   catch (error) {
     console.error("DATABASE > Error claiming room:", error);
