@@ -84,8 +84,12 @@ String _errorMessage(http.Response res) {
 
 Future<Room> _fetchRoom(Room fallback) async {
   try {
-    final res = await http.get(Uri.parse(
-        '$_api/room/${Uri.encodeComponent(fallback.building)}/${Uri.encodeComponent(fallback.code)}'));
+    final token = await FirebaseAuth.instance.currentUser?.getIdToken();
+    final res = await http.get(
+      Uri.parse(
+          '$_api/room/${Uri.encodeComponent(fallback.building)}/${Uri.encodeComponent(fallback.code)}'),
+      headers: {if (token != null) 'Authorization': token},
+    );
     print('ROOM-API: status=${res.statusCode}');
     if (res.statusCode != 200) return fallback;
     final room = Room.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
