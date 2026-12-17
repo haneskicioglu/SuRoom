@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'package:firebase_auth/firebase_auth.dart';
+
 import '../app_colors.dart';
 import '../theme_controller.dart';
 import '../models/room.dart';
@@ -24,7 +28,7 @@ class _ClaimRoomPageState extends State<ClaimRoomPage> {
   String _purpose = 'Generic';
   int _group = 1;
   final _desc = TextEditingController();
-
+  bool _sending = false;
 
   bool get _d => ThemeController.isDark.value;
   Color get _accent => _d ? AppColors.teal : AppColors.green;
@@ -34,11 +38,63 @@ class _ClaimRoomPageState extends State<ClaimRoomPage> {
   Color get _gpsBg => _d ? const Color(0xFF2A453A) : AppColors.cream;
   Color get _confirmText => _d ? AppColors.onLime : AppColors.dark;
 
-
   @override
   void dispose() {
     _desc.dispose();
     super.dispose();
+  }
+
+  Future<void> _submit() async {
+    setState(() => _sending = true);
+    try {
+      final token = await FirebaseAuth.instance.currentUser?.getIdToken();
+      if (token == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('You are not signed in')),
+          );
+        }
+        return;
+      }
+      final res = await http.post(
+        Uri.parse('https://suroom.youcantdrop.com/api/claimroom'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': token,
+        },
+        body: jsonEncode({
+          'building': widget.room.building,
+          'room': widget.room.code,
+          'reason': _purpose,
+          if (_desc.text.trim().isNotEmpty) 'description': _desc.text.trim(),
+          'until': _dontKnow ? null : _fmt(_until),
+          'size': _group,
+        }),
+      );
+      print('CLAIM: status=${res.statusCode}');
+      print('CLAIM: body=${res.body}');
+      if (!mounted) return;
+
+      String msg = '';
+      try {
+        msg = (jsonDecode(res.body)['e'] ?? '').toString();
+      } catch (_) {}
+
+      if (res.statusCode == 200) {
+        Navigator.pop(context, true);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(msg.isNotEmpty ? msg : 'Error: ${res.statusCode}')),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Connection error: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
   }
 
   static TimeOfDay? _parse(String? t) {
@@ -133,8 +189,7 @@ class _ClaimRoomPageState extends State<ClaimRoomPage> {
           statusBarBrightness: _d ? Brightness.dark : Brightness.light,
         ),
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new,
-              color: AppColors.dark, size: 22),
+          icon: Icon(Icons.arrow_back_ios_new, color: AppColors.dark, size: 22),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text('Claim A Room',
@@ -161,8 +216,7 @@ class _ClaimRoomPageState extends State<ClaimRoomPage> {
                     padding: const EdgeInsets.symmetric(horizontal: 18),
                     decoration: _box,
                     child: Text(_dontKnow ? '—' : _fmt(_until),
-                        style:
-                        TextStyle(fontSize: 17, color: AppColors.dark)),
+                        style: TextStyle(fontSize: 17, color: AppColors.dark)),
                   ),
                 ),
               ),
@@ -212,12 +266,10 @@ class _ClaimRoomPageState extends State<ClaimRoomPage> {
                       value: _purpose,
                       isExpanded: true,
                       dropdownColor: AppColors.cream,
-                      icon: Icon(Icons.keyboard_arrow_down,
-                          color: _arrowColor),
+                      icon: Icon(Icons.keyboard_arrow_down, color: _arrowColor),
                       style: TextStyle(fontSize: 17, color: AppColors.dark),
                       items: _purposes
-                          .map((p) =>
-                          DropdownMenuItem(value: p, child: Text(p)))
+                          .map((p) => DropdownMenuItem(value: p, child: Text(p)))
                           .toList(),
                       onChanged: (v) => setState(() => _purpose = v!),
                     ),
@@ -235,14 +287,12 @@ class _ClaimRoomPageState extends State<ClaimRoomPage> {
                       Expanded(
                         child: Text(
                             _group == 1 ? '1 person' : '$_group people',
-                            style: TextStyle(
-                                fontSize: 17, color: AppColors.dark)),
+                            style: TextStyle(fontSize: 17, color: AppColors.dark)),
                       ),
                       IconButton(
                         icon: Icon(Icons.remove, color: AppColors.teal),
-                        onPressed: _group > 1
-                            ? () => setState(() => _group--)
-                            : null,
+                        onPressed:
+                        _group > 1 ? () => setState(() => _group--) : null,
                       ),
                       IconButton(
                         icon: Icon(Icons.add, color: AppColors.teal),
@@ -263,6 +313,7 @@ class _ClaimRoomPageState extends State<ClaimRoomPage> {
             child: TextField(
               controller: _desc,
               maxLines: 3,
+              maxLength: 280,
               style: TextStyle(fontSize: 16, color: AppColors.dark),
               decoration: InputDecoration(
                 border: InputBorder.none,
@@ -272,8 +323,7 @@ class _ClaimRoomPageState extends State<ClaimRoomPage> {
             ),
           ),
           const SizedBox(height: 10),
-          Text(
-              'For club meetings and events. Details are visible to students.',
+          Text('For club meetings and events. Details are visible to students.',
               style: TextStyle(fontSize: 13, color: _labelColor)),
           const SizedBox(height: 40),
 
@@ -300,8 +350,7 @@ class _ClaimRoomPageState extends State<ClaimRoomPage> {
                       const SizedBox(height: 4),
                       Text(
                           'Confirm you\'re at the room until you leave. Not being in the room for 10 minutes will automatically release the claim',
-                          style:
-                          TextStyle(fontSize: 13, color: _labelColor)),
+                          style: TextStyle(fontSize: 13, color: _labelColor)),
                     ],
                   ),
                 ),
@@ -314,8 +363,7 @@ class _ClaimRoomPageState extends State<ClaimRoomPage> {
               Icon(Icons.people_outline, size: 20, color: AppColors.teal),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                    'Room, time and purpose will be visible to students.',
+                child: Text('Room, time and purpose will be visible to students.',
                     style: TextStyle(fontSize: 13, color: _labelColor)),
               ),
             ],
@@ -334,7 +382,7 @@ class _ClaimRoomPageState extends State<ClaimRoomPage> {
                   side: BorderSide(color: _confirmText),
                 ),
               ),
-              onPressed: () {},
+              onPressed: _sending ? null : _submit,
               child: const Text('Confirm claim',
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
             ),
