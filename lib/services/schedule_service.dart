@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/schedule.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class ScheduleService {
   static const String _host = 'https://suroom.youcantdrop.com/api';
@@ -48,7 +49,11 @@ class ScheduleService {
     final url = Uri.parse('$_host/schedule/'
         '${Uri.encodeComponent(buildingCode)}/'
         '${Uri.encodeComponent(roomCode)}/$day');
-    final response = await http.get(url);
+    final token = await FirebaseAuth.instance.currentUser?.getIdToken();
+    final response = await http.get(
+      url,
+      headers: {if (token != null) 'Authorization': token},
+    );
 
     if (response.statusCode != 200) {
       throw Exception('Schedules could not be loaded: ${response.statusCode}');
