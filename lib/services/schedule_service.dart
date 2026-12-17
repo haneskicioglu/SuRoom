@@ -15,7 +15,17 @@ class ScheduleService {
           '${d.month.toString().padLeft(2, '0')}-'
           '${d.day.toString().padLeft(2, '0')}';
 
+  static Future<void> clearRoomCache({
+    required String buildingCode,
+    required String roomCode,
+    required DateTime date,
+  }) async {
+    final key = '$buildingCode $roomCode ${_dateStr(date)}';
+    _memory.remove(key);
 
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('schedule_$key');
+  }
   static Future<List<Schedule>> fetchSchedules({
     required String buildingCode,
     required String roomCode,

@@ -258,16 +258,29 @@ class _RoomDetailsBody extends StatefulWidget {
 
 class _RoomDetailsBodyState extends State<_RoomDetailsBody> {
   late Future<Room> _room = _fetchRoom(widget.initialRoom);
-  late final Future<List<Schedule>> _schedules = ScheduleService.fetchSchedules(
+  late Future<List<Schedule>> _schedules = ScheduleService.fetchSchedules(
     buildingCode: widget.initialRoom.building,
     roomCode: widget.initialRoom.code,
     date: DateTime.now(),
   );
 
-  void _reload() {
+  Future<void> _reload() async {
+    final room = widget.initialRoom;
+    final date = DateTime.now();
+
+    await ScheduleService.clearRoomCache(
+      buildingCode: room.building,
+      roomCode: room.code,
+      date: date,
+    );
     if (!mounted) return;
     setState(() {
-      _room = _fetchRoom(widget.initialRoom);
+      _room = _fetchRoom(room);
+      _schedules = ScheduleService.fetchSchedules(
+        buildingCode: room.building,
+        roomCode: room.code,
+        date: date,
+      );
     });
   }
 
@@ -489,6 +502,7 @@ class _ClaimStatusCardState extends State<_ClaimStatusCard> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Room released')),
         );
+
         widget.onChanged();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
