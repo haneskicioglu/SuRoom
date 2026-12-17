@@ -29,7 +29,9 @@ Color get _eventDate => _d ? Colors.white : AppColors.teal;
 Color get _eventInfo => _d ? Colors.white70 : AppColors.grey;
 Color get _tileIconBg => _d ? AppColors.green : AppColors.teal;
 Color get _mapBg => _d ? const Color(0xFFADC834) : AppColors.lime;
-const Color _claimBg = Color(0xFF8B7B4E);
+Color get _claimBg => _d ? AppColors.darkYellow : const Color(0xFF8B7B4E);
+Color get _claimText => _d ? AppColors.onCard : Colors.white;
+
 
 
 String _claimTime(String? v) {
@@ -185,6 +187,7 @@ class _HomeBodyState extends State<_HomeBody> {
   }
 }
 
+
 class _ClaimedRoomCard extends StatelessWidget {
   final Room room;
   final VoidCallback onOpen;
@@ -210,14 +213,13 @@ class _ClaimedRoomCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.auto_awesome_outlined,
-                  color: Colors.white, size: 28),
+              Icon(Icons.auto_awesome_outlined, color: _claimText, size: 28),
               const SizedBox(width: 14),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Your Claimed Room',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: _claimText,
                     fontSize: 22,
                     fontWeight: FontWeight.w600,
                   ),
@@ -228,8 +230,8 @@ class _ClaimedRoomCard extends StatelessWidget {
                 child: Text(
                   'View details →',
                   style: TextStyle(
-                    color: _viewAll,
-                    fontWeight: FontWeight.w600,
+                    color: _d ? _claimText : _viewAll,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -273,7 +275,9 @@ class _ClaimedRoomCard extends StatelessWidget {
                                   ? 'Yours until ${_claimTime(until)}'
                                   : 'Yours for the rest of the day',
                               style: TextStyle(
-                                  fontSize: 15, color: AppColors.green),
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w500,
+                                  color: _d ? AppColors.lime : AppColors.green),
                             ),
                           ],
                         ),
@@ -290,20 +294,22 @@ class _ClaimedRoomCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 40),
-          const Text(
+          Text(
             'Your location is tracked to ensure you are in this room',
-            style: TextStyle(color: Colors.white70, fontSize: 14),
+            style: TextStyle(color: _claimText, fontSize: 14),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Please make sure to release the room once you are done with it',
-            style: TextStyle(color: Colors.white70, fontSize: 14),
+            style: TextStyle(color: _claimText, fontSize: 14),
           ),
         ],
       ),
     );
   }
 }
+
+
 
 PreferredSizeWidget _buildAppBar(
     BuildContext context, void Function(int?) onReturn) {

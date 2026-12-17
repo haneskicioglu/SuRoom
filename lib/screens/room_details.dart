@@ -24,7 +24,10 @@ Color get _classBg => _d ? const Color(0xFFBC50B2) : const Color(0xFFED76BB);
 Color get _examBg => _d ? const Color(0xFF6F49C4) : AppColors.red;
 Color get _previewBg => _d ? const Color(0xFF2A453A) : AppColors.cream;
 Color get _slotFreeBg => _d ? const Color(0xFF395E67) : AppColors.teal;
-const Color _claimBg = Color(0xFF8B7B4E);
+Color get _claimBg => _d ? AppColors.darkYellow : const Color(0xFF8B7B4E);
+Color get _claimText => _d ? AppColors.onCard : Colors.white;
+Color get _claimTextSoft =>
+    _d ? AppColors.onCard.withValues(alpha: 0.85) : Colors.white70;
 
 String _roomName(Room r) => '${r.building} ${r.code}';
 
@@ -78,7 +81,7 @@ String _errorMessage(http.Response res) {
   return 'Error: ${res.statusCode}';
 }
 
-// GET /api/room/<building>/<room> -> fresh room incl. claimer, claimUntil
+
 Future<Room> _fetchRoom(Room fallback) async {
   try {
     final res = await http.get(Uri.parse(
@@ -493,6 +496,7 @@ class _ClaimStatusCardState extends State<_ClaimStatusCard> {
     }
   }
 
+
   @override
   Widget build(BuildContext context) {
     final until = widget.room.claimUntil;
@@ -511,7 +515,7 @@ class _ClaimStatusCardState extends State<_ClaimStatusCard> {
     }
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
       decoration: BoxDecoration(
         color: _claimBg,
         borderRadius: BorderRadius.circular(8),
@@ -523,20 +527,22 @@ class _ClaimStatusCardState extends State<_ClaimStatusCard> {
               style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.onCard)),
+                  color: _claimText)),
           Text(subtitle,
-              style: TextStyle(fontSize: 16, color: AppColors.onCard)),
-          const SizedBox(height: 24),
+              style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w500,
+                  color: _claimText)),
           if (_mine)
             CustomButton(
                 text: _sending ? 'Releasing…' : 'Release Room',
                 onPressed: _sending ? () {} : _release,
                 fontSize: 18)
-          else
+          else ...[
+            const SizedBox(height: 16),
             Text('Please check the room yourself to confirm',
-                style: TextStyle(
-                    fontSize: 15,
-                    color: AppColors.onCard.withValues(alpha: 0.85))),
+                style: TextStyle(fontSize: 15, color: _claimTextSoft)),
+          ],
         ],
       ),
     );
