@@ -35,7 +35,12 @@ class RoomService {
       }
     }
 
-    final response = await http.get(Uri.parse('$_host/search'));
+    final url = Uri.parse('$_host/search');
+    final token = await FirebaseAuth.instance.currentUser?.getIdToken();
+    final response = await http.get(
+      url,
+      headers: {if (token != null) 'Authorization': token},
+    );
 
     if (response.statusCode != 200) {
       throw Exception(

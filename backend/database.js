@@ -21,6 +21,15 @@ try {
   console.error('Database connection failed:', error.message);
   process.exit(1);
 }
+function formatTime(date) {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Istanbul",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23"
+  }).format(date);
+}
 async function fetchSUIS(endpoint) {
   const response = await fetch(`https://suis.sabanciuniv.edu/${endpoint}`, {
     method: "GET",
@@ -752,7 +761,7 @@ async function searchRooms(building, capacity) {
 module.exports.searchRooms = searchRooms;
 async function getRoom(building, code) {
   try {
-    const [rows] = await pool.promise().execute('SELECT r.*, c.user AS claimer, c.until AS claimUntil, c.reason AS claimReason, c.start AS claimStart, c.lastConfirmed AS claimLastConfirmed FROM room AS r LEFT JOIN claim AS c ON r.building = c.building AND r.code = c.room WHERE r.building = ? AND r.code = ?', [building, code]);
+    const [rows] = await pool.promise().execute('SELECT * FROM room WHERE building = ? AND code = ?', [building, code]);
     if (rows.length === 0) {
       return null;
     }
@@ -835,7 +844,7 @@ async function getUser(email) {
       return null;
     }
     const [clubs] = await pool.promise().execute('SELECT c.name, c.url, c.code FROM club_memberships m JOIN clubs c ON m.club = c.url WHERE m.email = ?', [email]);
-    const [claims] = await pool.promise().execute('SELECT * FROM claim WHERE user = ?', [email]);
+    const [claims] = await pool.promise().execute('SELECT *, reason AS description FROM claim WHERE user = ?', [email]);
     rows[0].claim = null;
     if (claims.length > 0) {
       rows[0].claim = {
@@ -941,8 +950,12 @@ async function updateUser(email, data) {
 module.exports.updateUser = updateUser;
 async function claimRoom(user, building, room, reason, until) {
   try {
-    const rightNow = new Date().getTime();
-    await pool.promise().execute('INSERT INTO claim (user, building, room, reason, until, start, lastConfirmed) VALUES (?, ?, ?, ?, ?, ?, ?)', [user, building, room, reason, until, rightNow, rightNow]);
+    const rightNow = new Date();
+    const [result] = await pool.promise().execute('INSERT INTO claim (user, building, room, reason, until, start, lastConfirmed) VALUES (?, ?, ?, ?, ?, ?, ?)', [user, building, room, reason, until, rightNow, rightNow]);
+    if (result.affectedRows === 0) {
+      throw new Error(`Failed to claim room ${building} ${room} for user ${user}`);
+    }
+    return true;
   }
   catch (error) {
     console.error("DATABASE > Error claiming room:", error);
@@ -950,6 +963,59 @@ async function claimRoom(user, building, room, reason, until) {
   }
 }
 module.exports.claimRoom = claimRoom;
+async function getClaim(building, room) {
+  try {
+    const [rows] = await pool.promise().execute('SELECT * FROM claim WHERE building = ? AND room = ?', [building, room]);
+    if (rows.length === 0) {
+      return null;
+    }
+    return rows[0];
+  }
+  catch (error) {
+    console.error("DATABASE > Error fetching claim:", error);
+    throw error;
+  }
+}
+module.exports.getClaim = getClaim;
+async function getClaimsForRooms(rooms, user, building, capacity) {
+  try {
+    const conditions = [];
+    const params = [];
+    if (building) {
+      conditions.push('r.building = ?');
+      params.push(building);
+    }
+    if (capacity) {
+      conditions.push('r.capacity >= ?');
+      params.push(capacity);
+    }
+    const query = `SELECT c.* FROM claim c JOIN room r ON c.building = r.building AND c.room = r.code` + (conditions.length > 0 ? ' WHERE ' + conditions.join(' AND ') : '');
+    const [rows] = await pool.promise().execute(query, params);
+    const claimsMap = {};
+    for (const claim of rows) {
+      claimsMap[`${claim.building} ${claim.room}`] = claim;
+    }
+    for (const room of rooms) {
+      const key = `${room.building} ${room.code}`;
+      if (room.availability === "AVAILABLE" && claimsMap[key]) {
+        room.availability = "CLAIMED";
+        const claim = claimsMap[key];
+        room.currentEvent = {
+          "eventName": claim.reason,
+          "occupier": (claim.user === user) ? "you" : "someone",
+          "isCourse": 0
+        };
+        room.until = claim.until ? formatTime(claim.until).substring(0, 5) : null;
+      }
+    }
+    return rooms;
+  }
+  catch (error) {
+    console.error("DATABASE > Error fetching claims for rooms:", error);
+    throw error;
+  }
+}
+module.exports.getClaimsForRooms = getClaimsForRooms;
 async function releaseRoom(user) {
   try {
     await pool.promise().execute('DELETE FROM claim WHERE user = ?', [user]);
@@ -959,3 +1025,4 @@ async function releaseRoom(user) {
     throw error;
   }
 }
+module.exports.releaseRoom = releaseRoom;

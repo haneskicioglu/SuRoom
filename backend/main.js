@@ -30,7 +30,15 @@ function execute(command, options = {}) {
 (async () => {
     currentVersion = (await execute("git rev-parse origin/main", { cwd: path.resolve(__dirname, "../") })).stdout.trim();
 })();
-
+function formatTime(date) {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Istanbul",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23"
+  }).format(date);
+}
 const server = http.createServer(async function (req, res) {
     try {
         const directory = req.url.substring(1).split("/");
@@ -205,7 +213,8 @@ const server = http.createServer(async function (req, res) {
                     }
                     return r;
                 });
-                returnResponse(200, {}, roomIdsWithEvents);
+                const roomIdsWithClaims = await database.getClaimsForRooms(roomIdsWithEvents, user ? user.email : null, query?.building, query?.capacity);
+                returnResponse(200, {}, roomIdsWithClaims);
             }
             else if (directory[0] === "room") {
                 if (directory.length < 2) returnResponse(400, {}, { e: "Missing building code!" });
@@ -216,6 +225,40 @@ const server = http.createServer(async function (req, res) {
                     else {
                         const events = await database.searchEvents(directory[1], directory[2], thisDate, thisDate);
                         const roomWithEvent = database.getCurrentEvents([room], events);
+                        const roomWithClaim = await database.getClaim(directory[1], directory[2]);
+                        if (roomWithClaim && roomWithEvent[0].availability === "AVAILABLE") {
+                            roomWithEvent[0].availability = "CLAIMED";
+                            const startRepeat = new Date(thisDate + "T00:00:00+03:00");
+                            const endRepeat = new Date(thisDate + "T23:59:59+03:00");
+                            const repeatDays = "UMTWRFS"[new Date(thisDate + "T00:00:00+03:00").getDay()];
+                            const endTime = roomWithClaim.until ? formatTime(roomWithClaim.until) : "23:59:59";
+                            roomWithEvent[0].currentEvent = {
+                                "id": "CLAIM",
+                                "building": directory[1],
+                                "roomcode": directory[2],
+                                "isCourse": 0,
+                                "isRepeat": 0,
+                                "startRepeat": startRepeat,
+                                "endRepeat": endRepeat,
+                                "repeatDays": repeatDays,
+                                "startTime": formatTime(roomWithClaim.start),
+                                "endTime": endTime,
+                                "courseInfo": null,
+                                "eventName": roomWithClaim.reason,
+                                "occupier": (user && user.email === roomWithClaim.user) ? "you" : "someone",
+                                "additionalInfo": null,
+                                "club": null,
+                                "clubEvent": 0,
+                                "currentlyHappening": true,
+                                "until": endTime.substring(0, 5)
+                            }
+                            events.push(roomWithEvent[0].currentEvent);
+                            events.sort((a, b) => {
+                                const aStart = new Date(thisDate + "T" + a.startTime + ":00+03:00");
+                                const bStart = new Date(thisDate + "T" + b.startTime + ":00+03:00");
+                                return aStart - bStart;
+                            });
+                        }
                         if (roomWithEvent.length === 0) returnResponse(404, {}, { e: "Schedule not found!" });
                         else {
                             const roomData = roomWithEvent[0];
@@ -233,6 +276,41 @@ const server = http.createServer(async function (req, res) {
                     const date = (directory.length < 4) ? new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date()) : directory[3];
                     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) returnResponse(400, {}, { e: "Invalid date format! Please use YYYY-MM-DD." });
                     const events = await database.searchEvents(directory[1], directory[2], date, date);
+                    if (thisDate === date) {
+                        await database.getClaim(directory[1], directory[2]).then(claim => {
+                            if (claim) {
+                                const startRepeat = new Date(date + "T00:00:00+03:00");
+                                const endRepeat = new Date(date + "T23:59:59+03:00");
+                                const repeatDays = "UMTWRFS"[new Date(date + "T00:00:00+03:00").getDay()];
+                                const endTime = claim.until ? formatTime(claim.until) : "23:59:59";
+                                events.push({
+                                    "id": "CLAIM",
+                                    "building": directory[1],
+                                    "roomcode": directory[2],
+                                    "isCourse": 0,
+                                    "isRepeat": 0,
+                                    "startRepeat": startRepeat,
+                                    "endRepeat": endRepeat,
+                                    "repeatDays": repeatDays,
+                                    "startTime": formatTime(claim.start),
+                                    "endTime": endTime,
+                                    "courseInfo": null,
+                                    "eventName": claim.reason,
+                                    "occupier": (user && user.email === claim.user) ? "you" : "someone",
+                                    "additionalInfo": null,
+                                    "club": null,
+                                    "clubEvent": 0,
+                                    "currentlyHappening": true,
+                                    "until": endTime.substring(0, 5)
+                                });
+                                events.sort((a, b) => {
+                                    const aStart = new Date(date + "T" + a.startTime + ":00+03:00");
+                                    const bStart = new Date(date + "T" + b.startTime + ":00+03:00");
+                                    return aStart - bStart;
+                                });
+                            }
+                        });
+                    }
                     returnResponse(200, {}, events);
                 }
             }
@@ -284,7 +362,6 @@ const server = http.createServer(async function (req, res) {
                 if (!userRecord) return returnResponse(404, {}, { e: "User not found in the database. Please use /api/me first!" });
                 if (!user.emailVerified) return returnResponse(403, {}, { e: "Email not verified. Please verify your email before claiming a room." });
                 if (req.method === "POST") {
-                    console.log(userRecord);
                     if (userRecord.claim !== null) return returnResponse(403, {}, { e: "You have already claimed a room. Please release the room before claiming another." });
                     if (!body.exists || !body.json) return returnResponse(400, {}, { e: "Invalid request body" });
                     const room = await database.getRoom(body.data.building, body.data.room);
@@ -304,10 +381,10 @@ const server = http.createServer(async function (req, res) {
                         if (nextEvent && untilTime > nextEvent) return returnResponse(400, {}, { e: "You can only claim the room until the next event starts." });
                         const now = new Date();
                         if (untilTime <= now) return returnResponse(400, {}, { e: "The 'until' time must be in the future." });
-                        body.data.until = untilTime.getTime();
+                        body.data.until = untilTime;
                     }
                     else if (body.data.until === null && nextEvent) {
-                        body.data.until = nextEvent.getTime();
+                        body.data.until = nextEvent;
                     }
                     if (!body.data.reason || typeof body.data.reason !== "string" || body.data.reason.trim().length === 0 || !["Generic", "Study", "Club meeting", "Event", "Other"].includes(body.data.reason.trim())) return returnResponse(400, {}, { e: "Missing or invalid reason for claiming the room" });
                     if (body.data.description && (typeof body.data.description !== "string" || body.data.description.trim().length > 280)) return returnResponse(400, {}, { e: "Invalid description for claiming the room" });
@@ -325,8 +402,7 @@ const server = http.createServer(async function (req, res) {
                 else if (req.method === "DELETE") {
                     if (userRecord.claim === null) return returnResponse(403, {}, { e: "You have not claimed any room." });
                     try {
-                        const releaseResult = await database.releaseRoom(user.email);
-                        if (!releaseResult) return returnResponse(500, {}, { e: "Error releasing room" });
+                        await database.releaseRoom(user.email);
                         return returnResponse(200, {}, { e: "Room released successfully" });
                     }
                     catch (error) {
