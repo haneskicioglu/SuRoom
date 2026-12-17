@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/room.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class RoomService {
   static const String _host = 'https://suroom.youcantdrop.com/api';
