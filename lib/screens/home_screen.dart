@@ -131,7 +131,10 @@ class _HomeBodyState extends State<_HomeBody> {
   late Future<Room?> _claimed = _fetchMyClaimedRoom();
 
   void _reload() {
-    if (mounted) setState(() => _claimed = _fetchMyClaimedRoom());
+    if (!mounted) return;
+    setState(() {
+      _claimed = _fetchMyClaimedRoom();
+    });
   }
 
   void _go(String route) {

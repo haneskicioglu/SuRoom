@@ -20,7 +20,16 @@ class Room {
   final String? claimReason;
   final String? claimStart;
   final String? claimLastConfirmed;
-  bool get isClaimed => claimer != null && claimer!.isNotEmpty;
+  bool get _claimEvent =>
+      currentEvent is Map && currentEvent['id'] == 'CLAIM';
+
+  bool get isClaimed =>
+      (claimer != null && claimer!.isNotEmpty) ||
+          availability == 'CLAIMED' ||
+          _claimEvent;
+
+  bool get isMyClaim =>
+      _claimEvent && currentEvent['occupier'] == 'you';
 
 
   Room({

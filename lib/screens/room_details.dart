@@ -265,7 +265,10 @@ class _RoomDetailsBodyState extends State<_RoomDetailsBody> {
   );
 
   void _reload() {
-    if (mounted) setState(() => _room = _fetchRoom(widget.initialRoom));
+    if (!mounted) return;
+    setState(() {
+      _room = _fetchRoom(widget.initialRoom);
+    });
   }
 
   @override
@@ -465,7 +468,9 @@ class _ClaimStatusCardState extends State<_ClaimStatusCard> {
 
   // Backend stores the claimer as the user's email
   bool get _mine =>
-      widget.room.claimer == FirebaseAuth.instance.currentUser?.email;
+      widget.room.isMyClaim ||
+          (widget.room.claimer != null &&
+              widget.room.claimer == FirebaseAuth.instance.currentUser?.email);
 
   Future<void> _release() async {
     setState(() => _sending = true);
