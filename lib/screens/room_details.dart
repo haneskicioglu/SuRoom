@@ -1,5 +1,9 @@
+import 'dart:convert';
+
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 
 import '../app_colors.dart';
 import '../theme_controller.dart';
@@ -9,16 +13,18 @@ import '../models/schedule.dart';
 import '../services/schedule_service.dart';
 import 'claim_form.dart';
 
+const String _api = 'https://suroom.youcantdrop.com/api';
 
 bool get _d => ThemeController.isDark.value;
 Color get _headerBg => _d ? const Color(0xFF395E67) : AppColors.teal;
 Color get _freeBg => _d ? const Color(0xFF39564A) : AppColors.teal;
 Color get _unknownBg => _d ? const Color(0xFF2A2A2A) : AppColors.dark;
 Color get _eventBg => const Color(0xFFFC8D83);
-Color get _classBg => _d ? const Color(0xFFBC50B2) : const Color(0xFFED76BB) ;
+Color get _classBg => _d ? const Color(0xFFBC50B2) : const Color(0xFFED76BB);
 Color get _examBg => _d ? const Color(0xFF6F49C4) : AppColors.red;
 Color get _previewBg => _d ? const Color(0xFF2A453A) : AppColors.cream;
 Color get _slotFreeBg => _d ? const Color(0xFF395E67) : AppColors.teal;
+const Color _claimBg = Color(0xFF8B7B4E);
 
 String _roomName(Room r) => '${r.building} ${r.code}';
 
@@ -32,6 +38,17 @@ String _fmtMin(int m) =>
 
 String _hm(String? t) =>
     t == null ? '' : (t.length >= 5 ? t.substring(0, 5) : t);
+
+
+String _claimTime(String? v) {
+  if (v == null) return '';
+  final ms = int.tryParse(v);
+  final t = ms != null
+      ? DateTime.fromMillisecondsSinceEpoch(ms)
+      : DateTime.tryParse(v)?.toLocal();
+  if (t == null) return v;
+  return '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+}
 
 int? _floorOf(String roomCode) {
   if (roomCode.isEmpty) return null;
@@ -51,6 +68,31 @@ bool _isExam(Schedule s) {
       n.contains('midterm') ||
       n.contains('final') ||
       n.contains('quiz');
+}
+
+String _errorMessage(http.Response res) {
+  try {
+    final m = (jsonDecode(res.body)['e'] ?? '').toString();
+    if (m.isNotEmpty) return m;
+  } catch (_) {}
+  return 'Error: ${res.statusCode}';
+}
+
+// GET /api/room/<building>/<room> -> fresh room incl. claimer, claimUntil
+Future<Room> _fetchRoom(Room fallback) async {
+  try {
+    final res = await http.get(Uri.parse(
+        '$_api/room/${Uri.encodeComponent(fallback.building)}/${Uri.encodeComponent(fallback.code)}'));
+    print('ROOM-API: status=${res.statusCode}');
+    if (res.statusCode != 200) return fallback;
+    final room = Room.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+    print('ROOM: claimer=${room.claimer} until=${room.claimUntil} '
+        'me=${FirebaseAuth.instance.currentUser?.email}');
+    return room;
+  } catch (e) {
+    print('ROOM-API: error=$e');
+    return fallback;
+  }
 }
 
 class AvailabilityCard extends StatelessWidget {
@@ -163,55 +205,126 @@ class RoomDetails extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final AppBar myBar = AppBar(
-      toolbarHeight: 80,
-      backgroundColor: AppColors.blue_background,
-      surfaceTintColor: AppColors.blue_background,
-      systemOverlayStyle: SystemUiOverlayStyle(
-        statusBarColor: AppColors.blue_background,
-        statusBarIconBrightness: _d ? Brightness.light : Brightness.dark,
-        statusBarBrightness: _d ? Brightness.dark : Brightness.light,
-      ),
-      title: Text(
-        'Room Details',
-        style: TextStyle(
-          fontSize: 30,
-          fontWeight: FontWeight.w700,
-          color: AppColors.dark,
-        ),
-      ),
-      leading: Row(
-        children: [
-          IconButton(
-            icon: Icon(Icons.arrow_back_ios_new,
-                color: AppColors.dark, size: 22),
-            onPressed: () => Navigator.pop(context),
-          ),
-        ],
-      ),
-    );
-
     final args = ModalRoute.of(context)?.settings.arguments;
     final Room? room =
     (args is Map && args['room'] is Room) ? args['room'] as Room : null;
     if (room == null) {
       return Scaffold(
-        appBar: myBar,
+        appBar: _roomAppBar(context),
         body: const Center(child: Text('Room not found')),
       );
     }
+    return _RoomDetailsBody(initialRoom: room);
+  }
+}
 
-    final List<RoomAttribute> columnOne = [];
+AppBar _roomAppBar(BuildContext context) => AppBar(
+  toolbarHeight: 80,
+  backgroundColor: AppColors.blue_background,
+  surfaceTintColor: AppColors.blue_background,
+  systemOverlayStyle: SystemUiOverlayStyle(
+    statusBarColor: AppColors.blue_background,
+    statusBarIconBrightness: _d ? Brightness.light : Brightness.dark,
+    statusBarBrightness: _d ? Brightness.dark : Brightness.light,
+  ),
+  title: Text(
+    'Room Details',
+    style: TextStyle(
+      fontSize: 30,
+      fontWeight: FontWeight.w700,
+      color: AppColors.dark,
+    ),
+  ),
+  leading: IconButton(
+    icon: Icon(Icons.arrow_back_ios_new, color: AppColors.dark, size: 22),
+    onPressed: () => Navigator.pop(context),
+  ),
+);
+
+class _RoomDetailsBody extends StatefulWidget {
+  final Room initialRoom;
+  const _RoomDetailsBody({required this.initialRoom});
+
+  @override
+  State<_RoomDetailsBody> createState() => _RoomDetailsBodyState();
+}
+
+class _RoomDetailsBodyState extends State<_RoomDetailsBody> {
+  late Future<Room> _room = _fetchRoom(widget.initialRoom);
+  late final Future<List<Schedule>> _schedules = ScheduleService.fetchSchedules(
+    buildingCode: widget.initialRoom.building,
+    roomCode: widget.initialRoom.code,
+    date: DateTime.now(),
+  );
+
+  void _reload() {
+    if (mounted) setState(() => _room = _fetchRoom(widget.initialRoom));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.blue_background,
+      appBar: _roomAppBar(context),
+      body: FutureBuilder<Room>(
+        future: _room,
+        builder: (context, roomSnap) {
+          final room = roomSnap.data ?? widget.initialRoom;
+          final roomLoading = roomSnap.connectionState != ConnectionState.done;
+
+          return FutureBuilder<List<Schedule>>(
+            future: _schedules,
+            builder: (context, snap) {
+              final loading = snap.connectionState != ConnectionState.done;
+              final schedules = snap.data;
+
+              RoomAvailability? av;
+              if (schedules != null) {
+                final now = _nowMinutes();
+                av = RoomAvailability.compute(
+                    schedules, DateTime.now(), now, now + 1);
+              }
+
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                children: [
+                  _header(context, room),
+                  const SizedBox(height: 10),
+                  _location(room),
+                  const SizedBox(height: 10),
+                  room.isClaimed
+                      ? _ClaimStatusCard(room: room, onChanged: _reload)
+                      : AvailabilityCard(
+                      availability: av, loading: loading || roomLoading),
+                  const SizedBox(height: 10),
+                  _RoomAvailabilityPreview(
+                    room: room,
+                    schedules: schedules ?? const [],
+                    loading: loading,
+                  ),
+                  const SizedBox(height: 10),
+                  if (!roomLoading &&
+                      av != null &&
+                      av.isFree &&
+                      !room.isClaimed)
+                    _claimBox(context, room, av),
+                ],
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _header(BuildContext context, Room room) {
+    final List<RoomAttribute> columnOne = [
+      RoomAttribute(
+          name: "${room.capacity} Seats",
+          icon: const RoomAttributeIcon(svg: "assets/icons/people.svg")),
+    ];
     final List<RoomAttribute> columnTwo = [];
     bool firstColumn = false;
-
-    columnOne.add(const RoomAttribute(
-        name: "",
-        icon: RoomAttributeIcon(svg: "assets/icons/people.svg")));
-    columnOne.removeLast();
-    columnOne.add(RoomAttribute(
-        name: "${room.capacity} Seats",
-        icon: const RoomAttributeIcon(svg: "assets/icons/people.svg")));
     for (var attribute in room.attributes) {
       if (AttributeTags.attributeWidgets.containsKey(attribute)) {
         final attr = AttributeTags.attributeWidgets[attribute]!;
@@ -225,155 +338,206 @@ class RoomDetails extends StatelessWidget {
       }
     }
 
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
+      decoration: BoxDecoration(
+        color: _headerBg,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(room.category,
+            style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w500,
+                color: AppColors.onCard)),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Text(_roomName(room),
+              style: TextStyle(
+                  fontSize: 32,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.onCard)),
+          CustomButton(
+              text: "360°",
+              onPressed: () {
+                Navigator.pushNamed(context, '/tour_screen', arguments: {
+                  'url': room.tourURL,
+                  'title': _roomName(room),
+                });
+              },
+              fontSize: 18)
+        ]),
+        Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                  child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: columnOne)),
+              Expanded(
+                  child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: columnTwo))
+            ]),
+      ]),
+    );
+  }
+
+  Widget _location(Room room) {
     final floor = _floorOf(room.code);
     final locationText = floor == null
         ? room.building
         : '${room.building}\n${AllFloors.get(floor)}';
-
-    return Scaffold(
-      backgroundColor: AppColors.blue_background,
-      appBar: myBar,
-      body: FutureBuilder<List<Schedule>>(
-        future: ScheduleService.fetchSchedules(
-          buildingCode: room.building,
-          roomCode: room.code,
-          date: DateTime.now(),
+    return Container(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+        decoration: BoxDecoration(
+          color: AppColors.cream,
+          borderRadius: BorderRadius.circular(8),
         ),
-        builder: (context, snap) {
-          final loading = snap.connectionState != ConnectionState.done;
-          final schedules = snap.data;
+        child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Icon(Icons.location_on_outlined, size: 24, color: AppColors.teal),
+          const SizedBox(width: 5),
+          Expanded(
+            child: Text(locationText,
+                style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.dark)),
+          )
+        ]));
+  }
 
-          RoomAvailability? av;
-          if (schedules != null) {
-            final now = _nowMinutes();
-            av = RoomAvailability.compute(
-                schedules, DateTime.now(), now, now + 1);
-          }
+  Widget _claimBox(BuildContext context, Room room, RoomAvailability av) {
+    return Container(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+        decoration: BoxDecoration(
+          color: AppColors.darkYellow,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('In this room? Claim it!',
+              style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.onCard)),
+          Text(
+              'If you are currently in this room, you can claim it to let other students know that it is occupied.',
+              style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.onCard)),
+          CustomButton(
+              text: 'Claim This Room',
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) =>
+                      ClaimRoomPage(room: room, freeUntil: av.until),
+                ),
+              ).then((ok) {
+                if (ok == true) _reload();
+              }),
+              fontSize: 18),
+        ]));
+  }
+}
 
-          final List<Container> extraDetails = [];
-          if (av != null && av.isFree) {
-            extraDetails.add(Container(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-                decoration: BoxDecoration(
-                  color: AppColors.darkYellow,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text('In this room? Claim it!',
-                          style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.onCard)),
-                      Text(
-                          'If you are currently in this room, you can claim it to let other students know that it is occupied.',
-                          style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.onCard)),
-                      CustomButton(
-                          text: 'Claim This Room',
-                          onPressed: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => ClaimRoomPage(
-                                  room: room, freeUntil: av?.until),
-                            ),
-                          ),
-                          fontSize: 18),
-                    ])));
-          }
+class _ClaimStatusCard extends StatefulWidget {
+  final Room room;
+  final VoidCallback onChanged;
+  const _ClaimStatusCard({required this.room, required this.onChanged});
 
-          return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-              children: [
-                Container(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
-                  decoration: BoxDecoration(
-                    color: _headerBg,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(room.category,
-                            style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.onCard)),
-                        Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(_roomName(room),
-                                  style: TextStyle(
-                                      fontSize: 32,
-                                      fontWeight: FontWeight.w800,
-                                      color: AppColors.onCard)),
-                              CustomButton(
-                                  text: "360°",
-                                  onPressed: () {
-                                    Navigator.pushNamed(
-                                        context, '/tour_screen',
-                                        arguments: {
-                                          'url': room.tourURL,
-                                          'title': _roomName(room),
-                                        });
-                                  },
-                                  fontSize: 18)
-                            ]),
-                        Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                  child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                      children: columnOne)),
-                              Expanded(
-                                  child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                      children: columnTwo))
-                            ]),
-                      ]),
-                ),
-                const SizedBox(height: 10),
-                Container(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-                    decoration: BoxDecoration(
-                      color: AppColors.cream,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Icon(Icons.location_on_outlined,
-                              size: 24, color: AppColors.teal),
-                          const SizedBox(width: 5),
-                          Expanded(
-                            child: Text(locationText,
-                                style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w500,
-                                    color: AppColors.dark)),
-                          )
-                        ])),
-                const SizedBox(height: 10),
-                AvailabilityCard(availability: av, loading: loading),
-                const SizedBox(height: 10),
-                _RoomAvailabilityPreview(
-                  room: room,
-                  schedules: schedules ?? const [],
-                  loading: loading,
-                ),
-                const SizedBox(height: 10),
-                ...extraDetails
-              ]);
-        },
+  @override
+  State<_ClaimStatusCard> createState() => _ClaimStatusCardState();
+}
+
+class _ClaimStatusCardState extends State<_ClaimStatusCard> {
+  bool _sending = false;
+
+  // Backend stores the claimer as the user's email
+  bool get _mine =>
+      widget.room.claimer == FirebaseAuth.instance.currentUser?.email;
+
+  Future<void> _release() async {
+    setState(() => _sending = true);
+    try {
+      final token = await FirebaseAuth.instance.currentUser?.getIdToken();
+      if (token == null) return;
+      final res = await http.delete(
+        Uri.parse('$_api/claimroom'),
+        headers: {'Authorization': token},
+      );
+      print('RELEASE: status=${res.statusCode}');
+      print('RELEASE: body=${res.body}');
+      if (!mounted) return;
+
+      if (res.statusCode == 200) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Room released')),
+        );
+        widget.onChanged();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_errorMessage(res))),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Connection error: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final until = widget.room.claimUntil;
+    final String title;
+    final String subtitle;
+    if (_mine) {
+      title = 'This room is claimed by you';
+      subtitle = until != null
+          ? 'Yours until ${_claimTime(until)}'
+          : 'Yours for the rest of the day';
+    } else {
+      title = until != null ? 'Claimed until ${_claimTime(until)}' : 'Claimed';
+      subtitle = until != null
+          ? 'This room is likely occupied by another student.'
+          : 'This room is likely occupied by another student until further notice.';
+    }
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+      decoration: BoxDecoration(
+        color: _claimBg,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(title,
+              style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.onCard)),
+          Text(subtitle,
+              style: TextStyle(fontSize: 16, color: AppColors.onCard)),
+          const SizedBox(height: 24),
+          if (_mine)
+            CustomButton(
+                text: _sending ? 'Releasing…' : 'Release Room',
+                onPressed: _sending ? () {} : _release,
+                fontSize: 18)
+          else
+            Text('Please check the room yourself to confirm',
+                style: TextStyle(
+                    fontSize: 15,
+                    color: AppColors.onCard.withValues(alpha: 0.85))),
+        ],
       ),
     );
   }
@@ -456,8 +620,7 @@ class _RoomAvailabilityPreview extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(dateText,
-                        style:
-                        TextStyle(fontSize: 15, color: AppColors.grey)),
+                        style: TextStyle(fontSize: 15, color: AppColors.grey)),
                   ),
                   TextButton(
                     onPressed: () => _openSchedule(context),

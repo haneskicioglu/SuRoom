@@ -1,15 +1,22 @@
+import 'dart:convert';
+
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 
 import '../app_colors.dart';
 import '../theme_controller.dart';
 import '../models/campus_event.dart';
+import '../models/room.dart';
 import '../services/event_service.dart';
 import 'bottom_navigation.dart';
 import 'search_room_page.dart';
 import 'my_account_page.dart';
 import 'map_page.dart';
+import 'room_details.dart';
 
+const String _api = 'https://suroom.youcantdrop.com/api';
 
 bool get _d => ThemeController.isDark.value;
 Color get _appBarBg => _d ? const Color(0xFF2A2A2A) : Colors.white;
@@ -20,9 +27,58 @@ Color get _bellIcon => _d ? const Color(0xFF40827B) : AppColors.teal;
 Color get _viewAll => _d ? Colors.white : AppColors.lime;
 Color get _eventDate => _d ? Colors.white : AppColors.teal;
 Color get _eventInfo => _d ? Colors.white70 : AppColors.grey;
-Color get _tileIconBg => _d ?  AppColors.green : AppColors.teal;
+Color get _tileIconBg => _d ? AppColors.green : AppColors.teal;
 Color get _mapBg => _d ? const Color(0xFFADC834) : AppColors.lime;
+const Color _claimBg = Color(0xFF8B7B4E);
 
+
+String _claimTime(String? v) {
+  if (v == null) return '';
+  final ms = int.tryParse(v);
+  final t = ms != null
+      ? DateTime.fromMillisecondsSinceEpoch(ms)
+      : DateTime.tryParse(v)?.toLocal();
+  if (t == null) return v;
+  return '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+}
+
+
+Future<Room?> _fetchMyClaimedRoom() async {
+  try {
+    final token = await FirebaseAuth.instance.currentUser?.getIdToken();
+    if (token == null) return null;
+
+    final me = await http.get(
+      Uri.parse('$_api/me'),
+      headers: {'Authorization': token},
+    );
+    print('ME: status=${me.statusCode}');
+    print('ME: body=${me.body}');
+    if (me.statusCode != 200) return null;
+
+    final data = jsonDecode(me.body);
+    final c = data is Map ? data['claim'] : null;
+    if (c is! Map) return null;
+
+
+    final building = c['building']?.toString();
+    final code = c['room']?.toString();
+    if (building == null || code == null) return null;
+
+    final r = await http.get(
+      Uri.parse(
+          '$_api/room/${Uri.encodeComponent(building)}/${Uri.encodeComponent(code)}'),
+      headers: {'Authorization': token},
+    );
+    print('ROOM-API: status=${r.statusCode}');
+    if (r.statusCode != 200) return null;
+
+    return Room.fromJson(jsonDecode(r.body) as Map<String, dynamic>);
+  } catch (e) {
+    print('ME: error=$e');
+    return null;
+  }
+}
 
 class HomeScreen extends StatefulWidget {
   final int initialTab;
@@ -62,35 +118,189 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-class _HomeBody extends StatelessWidget {
+class _HomeBody extends StatefulWidget {
   const _HomeBody();
+
+  @override
+  State<_HomeBody> createState() => _HomeBodyState();
+}
+
+class _HomeBodyState extends State<_HomeBody> {
+  late Future<Room?> _claimed = _fetchMyClaimedRoom();
+
+  void _reload() {
+    if (mounted) setState(() => _claimed = _fetchMyClaimedRoom());
+  }
+
+  void _go(String route) {
+    Navigator.pushNamed(context, route).then((_) => _reload());
+  }
+
+  void _openRoom(Room room) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const RoomDetails(),
+        settings: RouteSettings(arguments: {'room': room}),
+      ),
+    ).then((_) => _reload());
+  }
 
   @override
   Widget build(BuildContext context) {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
       children: [
-        const _ActivitiesCard(),
+        FutureBuilder<Room?>(
+          future: _claimed,
+          builder: (context, snap) {
+            final room = snap.data;
+            if (room != null) {
+              return _ClaimedRoomCard(
+                room: room,
+                onOpen: () => _openRoom(room),
+              );
+            }
+            return const _ActivitiesCard();
+          },
+        ),
         const SizedBox(height: 12),
         _ActionTile(
           icon: Icons.location_on_outlined,
           title: 'Nearest Empty Room',
           subtitle: 'Nearest rooms with no activity',
-          onClick: () => {
-            Navigator.pushNamed(context, '/nearest_room'),
-          },
+          onClick: () => _go('/nearest_room'),
         ),
         const SizedBox(height: 12),
         _ActionTile(
-            icon: Icons.search,
-            title: 'Search Room',
-            subtitle: 'Search by room ID or filters',
-            onClick: () => {
-              Navigator.pushNamed(context, '/search_room_page'),
-            }),
+          icon: Icons.search,
+          title: 'Search Room',
+          subtitle: 'Search by room ID or filters',
+          onClick: () => _go('/search_room_page'),
+        ),
         const SizedBox(height: 16),
-        const _CampusMapButton(),
+        _CampusMapButton(onTap: () => _go('/map_page')),
       ],
+    );
+  }
+}
+
+class _ClaimedRoomCard extends StatelessWidget {
+  final Room room;
+  final VoidCallback onOpen;
+  const _ClaimedRoomCard({required this.room, required this.onOpen});
+
+  @override
+  Widget build(BuildContext context) {
+    final icons = room.attributes
+        .where(AttributeTags.attributeIcons.containsKey)
+        .take(3)
+        .map((f) => AttributeTags.attributeIcons[f]!)
+        .toList();
+    final until = room.claimUntil;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+      decoration: BoxDecoration(
+        color: _claimBg,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.auto_awesome_outlined,
+                  color: Colors.white, size: 28),
+              const SizedBox(width: 14),
+              const Expanded(
+                child: Text(
+                  'Your Claimed Room',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: onOpen,
+                child: Text(
+                  'View details →',
+                  style: TextStyle(
+                    color: _viewAll,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          InkWell(
+            onTap: onOpen,
+            child: Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: AppColors.cream,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Container(width: 5, color: AppColors.green),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 16, 12, 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text('${room.building} ${room.code}',
+                                      style: TextStyle(
+                                          fontSize: 22,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.dark)),
+                                ),
+                                ...icons,
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+                            Text(
+                              until != null
+                                  ? 'Yours until ${_claimTime(until)}'
+                                  : 'Yours for the rest of the day',
+                              style: TextStyle(
+                                  fontSize: 15, color: AppColors.green),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Center(
+                      child: Icon(Icons.chevron_right,
+                          color: AppColors.dark, size: 32),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 40),
+          const Text(
+            'Your location is tracked to ensure you are in this room',
+            style: TextStyle(color: Colors.white70, fontSize: 14),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Please make sure to release the room once you are done with it',
+            style: TextStyle(color: Colors.white70, fontSize: 14),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -121,26 +331,17 @@ PreferredSizeWidget _buildAppBar(
           TextSpan(
             text: 'R',
             style: TextStyle(
-              fontSize: 36,
-              fontWeight: FontWeight.w800,
-              color: _logoRM,
-            ),
+                fontSize: 36, fontWeight: FontWeight.w800, color: _logoRM),
           ),
           TextSpan(
             text: 'OO',
             style: TextStyle(
-              fontSize: 36,
-              fontWeight: FontWeight.w800,
-              color: _logoOO,
-            ),
+                fontSize: 36, fontWeight: FontWeight.w800, color: _logoOO),
           ),
           TextSpan(
             text: 'M',
             style: TextStyle(
-              fontSize: 36,
-              fontWeight: FontWeight.w800,
-              color: _logoRM,
-            ),
+                fontSize: 36, fontWeight: FontWeight.w800, color: _logoRM),
           ),
         ],
       ),
@@ -164,9 +365,7 @@ PreferredSizeWidget _buildAppBar(
           ),
           child: IconButton(
             icon: Icon(Icons.notifications_none, color: _bellIcon),
-            onPressed: () {
-              Navigator.pushNamed(context, '/notifications');
-            },
+            onPressed: () => Navigator.pushNamed(context, '/notifications'),
           ),
         ),
       ),
@@ -347,50 +546,52 @@ class _ActionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-        onTap: onClick,
-        child: Container(
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: AppColors.cream,
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Container(
-                  width: 76,
-                  color: _tileIconBg,
-                  child: Icon(icon, color: Colors.white, size: 28),
-                ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 22, 10, 22),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(title,
-                            style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.dark)),
-                        const SizedBox(height: 4),
-                        Text(subtitle,
-                            style: TextStyle(
-                                fontSize: 15, color: AppColors.dark)),
-                      ],
-                    ),
+      onTap: onClick,
+      child: Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: AppColors.cream,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                width: 76,
+                color: _tileIconBg,
+                child: Icon(icon, color: Colors.white, size: 28),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 22, 10, 22),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title,
+                          style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.dark)),
+                      const SizedBox(height: 4),
+                      Text(subtitle,
+                          style:
+                          TextStyle(fontSize: 15, color: AppColors.dark)),
+                    ],
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ));
+        ),
+      ),
+    );
   }
 }
 
 class _CampusMapButton extends StatelessWidget {
-  const _CampusMapButton();
+  final VoidCallback onTap;
+  const _CampusMapButton({required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -398,9 +599,7 @@ class _CampusMapButton extends StatelessWidget {
       color: _mapBg,
       borderRadius: BorderRadius.circular(6),
       child: InkWell(
-        onTap: () => {
-          Navigator.pushNamed(context, '/map_page'),
-        },
+        onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
           decoration: BoxDecoration(

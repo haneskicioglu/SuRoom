@@ -18,8 +18,8 @@ class Room {
   final String? claimer;
   final String? claimUntil;
   final String? claimReason;
-  final int? claimStart;
-  final int? claimLastConfirmed;
+  final String? claimStart;
+  final String? claimLastConfirmed;
   bool get isClaimed => claimer != null && claimer!.isNotEmpty;
 
 
@@ -68,8 +68,8 @@ class Room {
       claimer: json['claimer']?.toString(),
       claimUntil: json['claimUntil']?.toString(),
       claimReason: json['claimReason']?.toString(),
-      claimStart: (json['claimStart'] as num?)?.toInt(),
-      claimLastConfirmed: (json['claimLastConfirmed'] as num?)?.toInt(),
+      claimStart: json['claimStart']?.toString(),
+      claimLastConfirmed: json['claimLastConfirmed']?.toString(),
     );
   }
 
