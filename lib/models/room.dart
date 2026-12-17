@@ -15,6 +15,13 @@ class Room {
   final dynamic currentEvent;
   final String? until;
   final List<Schedule> schedule;
+  final String? claimer;
+  final String? claimUntil;
+  final String? claimReason;
+  final int? claimStart;
+  final int? claimLastConfirmed;
+  bool get isClaimed => claimer != null && claimer!.isNotEmpty;
+
 
   Room({
     required this.building,
@@ -31,6 +38,11 @@ class Room {
     this.currentEvent,
     this.until,
     required this.schedule,
+    this.claimer,
+    this.claimUntil,
+    this.claimReason,
+    this.claimStart,
+    this.claimLastConfirmed,
   });
 
   factory Room.fromJson(Map<String, dynamic> json) {
@@ -53,6 +65,11 @@ class Room {
       schedule: (json['schedule'] as List? ?? [])
           .map((e) => Schedule.fromJson(e as Map<String, dynamic>))
           .toList(),
+      claimer: json['claimer']?.toString(),
+      claimUntil: json['claimUntil']?.toString(),
+      claimReason: json['claimReason']?.toString(),
+      claimStart: (json['claimStart'] as num?)?.toInt(),
+      claimLastConfirmed: (json['claimLastConfirmed'] as num?)?.toInt(),
     );
   }
 
@@ -72,6 +89,11 @@ class Room {
       'currentEvent': currentEvent,
       'until': until,
       'schedule': schedule.map((e) => e.toJson()).toList(),
+      'claimer': claimer,
+      'claimUntil': claimUntil,
+      'claimReason': claimReason,
+      'claimStart': claimStart,
+      'claimLastConfirmed': claimLastConfirmed,
     };
   }
 }
