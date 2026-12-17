@@ -280,43 +280,58 @@ const server = http.createServer(async function (req, res) {
             }
             else if (directory[0] === "claimroom") {
                 if (!user) return returnResponse(401, {}, { e: "Unauthorized. Please provide a valid Firebase ID token in the Authorization header." });
-                if (req.method !== "POST") return returnResponse(405, {}, { e: "Method not allowed" });
-                if (!body.exists || !body.json) return returnResponse(400, {}, { e: "Invalid request body" });
-                const room = await database.getRoom(body.data.building, body.data.room);
-                if (!room) return returnResponse(404, {}, { e: "Room not found" });
-                const events = await database.searchEvents(body.data.building, body.data.room, thisDate, thisDate);
-                const roomWithEvent = database.getCurrentEvents([room], events);
-                if (roomWithEvent.length === 0) return returnResponse(404, {}, { e: "Schedule not found" });
-                const currentEvent = roomWithEvent[0].currentEvent;
-                if (currentEvent) return returnResponse(403, {}, { e: "Room is currently occupied by an event" });
-                if (!body.data.size || typeof body.data.size !== "number" || body.data.size <= 0) return returnResponse(400, {}, { e: "Missing or invalid size for claiming the room" });
-                if (body.data.size > room.capacity) return returnResponse(400, {}, { e: "Requested size exceeds room capacity" });
-                const nextEvent = roomWithEvent[0].until ? new Date(thisDate + "T" + roomWithEvent[0].until + ":00+03:00") : null;
-                if (body.data.until) {
-                    if (!/^\d{2}:\d{2}$/.test(body.data.until)) return returnResponse(400, {}, { e: "Invalid time format. Please use HH:MM." });
-                    const untilTime = new Date(thisDate + "T" + body.data.until + ":00+03:00");
-                    if (isNaN(untilTime.getTime())) return returnResponse(400, {}, { e: "Invalid time format. Please use HH:MM." });
-                    if (nextEvent && untilTime > nextEvent) return returnResponse(400, {}, { e: "You can only claim the room until the next event starts." });
-                    const now = new Date();
-                    if (untilTime <= now) return returnResponse(400, {}, { e: "The 'until' time must be in the future." });
-                    body.data.until = untilTime.getTime();
+                if (req.method === "POST") {
+                    if (!body.exists || !body.json) return returnResponse(400, {}, { e: "Invalid request body" });
+                    const room = await database.getRoom(body.data.building, body.data.room);
+                    if (!room) return returnResponse(404, {}, { e: "Room not found" });
+                    const events = await database.searchEvents(body.data.building, body.data.room, thisDate, thisDate);
+                    const roomWithEvent = database.getCurrentEvents([room], events);
+                    if (roomWithEvent.length === 0) return returnResponse(404, {}, { e: "Schedule not found" });
+                    const currentEvent = roomWithEvent[0].currentEvent;
+                    if (currentEvent) return returnResponse(403, {}, { e: "Room is currently occupied by an event" });
+                    if (!body.data.size || typeof body.data.size !== "number" || body.data.size <= 0) return returnResponse(400, {}, { e: "Missing or invalid size for claiming the room" });
+                    if (body.data.size > room.capacity) return returnResponse(400, {}, { e: "Requested size exceeds room capacity" });
+                    const nextEvent = roomWithEvent[0].until ? new Date(thisDate + "T" + roomWithEvent[0].until + ":00+03:00") : null;
+                    if (body.data.until) {
+                        if (!/^\d{2}:\d{2}$/.test(body.data.until)) return returnResponse(400, {}, { e: "Invalid time format. Please use HH:MM." });
+                        const untilTime = new Date(thisDate + "T" + body.data.until + ":00+03:00");
+                        if (isNaN(untilTime.getTime())) return returnResponse(400, {}, { e: "Invalid time format. Please use HH:MM." });
+                        if (nextEvent && untilTime > nextEvent) return returnResponse(400, {}, { e: "You can only claim the room until the next event starts." });
+                        const now = new Date();
+                        if (untilTime <= now) return returnResponse(400, {}, { e: "The 'until' time must be in the future." });
+                        body.data.until = untilTime.getTime();
+                    }
+                    else if (body.data.until === null && nextEvent) {
+                        body.data.until = nextEvent.getTime();
+                    }
+                    if (!body.data.reason || typeof body.data.reason !== "string" || body.data.reason.trim().length === 0 || !["Generic", "Study", "Club meeting", "Event", "Other"].includes(body.data.reason.trim())) return returnResponse(400, {}, { e: "Missing or invalid reason for claiming the room" });
+                    if (body.data.description && (typeof body.data.description !== "string" || body.data.description.trim().length > 280)) return returnResponse(400, {}, { e: "Invalid description for claiming the room" });
+                    body.data.description = body.data.reason.trim() + ((!body.data.description || body.data.description.trim() === "") ? "" : " - " + body.data.description.trim());
+                    if (user.claim !== null) return returnResponse(403, {}, { e: "You have already claimed a room. Please release the room before claiming another." });
+                    try {
+                        const claimResult = await database.claimRoom(user.email, body.data.building, body.data.room, body.data.until, body.data.description);
+                        if (!claimResult) return returnResponse(500, {}, { e: "Error claiming room" });
+                        return returnResponse(200, {}, { e: "Room claimed successfully" });
+                    }
+                    catch (error) {
+                        console.error("SUROOM-BACKEND > Error claiming room:", error);
+                        return returnResponse(500, {}, { e: "Error claiming room" });
+                    }
                 }
-                else if (body.data.until === null && nextEvent) {
-                    body.data.until = nextEvent.getTime();
+                else if (req.method === "DELETE") {
+                    if (user.claim === null) return returnResponse(403, {}, { e: "You have not claimed any room." });
+                    try {
+                        const releaseResult = await database.releaseRoom(user.email);
+                        if (!releaseResult) return returnResponse(500, {}, { e: "Error releasing room" });
+                        return returnResponse(200, {}, { e: "Room released successfully" });
+                    }
+                    catch (error) {
+                        console.error("SUROOM-BACKEND > Error releasing room:", error);
+                        return returnResponse(500, {}, { e: "Error releasing room" });
+                    }
                 }
-                if (!body.data.reason || typeof body.data.reason !== "string" || body.data.reason.trim().length === 0 || !["Generic", "Study", "Club meeting", "Event", "Other"].includes(body.data.reason.trim())) return returnResponse(400, {}, { e: "Missing or invalid reason for claiming the room" });
-                if (body.data.description && (typeof body.data.description !== "string" || body.data.description.trim().length > 280)) return returnResponse(400, {}, { e: "Invalid description for claiming the room" });
-                body.data.description = body.data.reason.trim() + ((!body.data.description || body.data.description.trim() === "")? "" : " - " + body.data.description.trim());
-                if (user.claim !== null) return returnResponse(403, {}, { e: "You have already claimed a room. Please release the room before claiming another." });
-                try {
-                    const claimResult = await database.claimRoom(user.email, body.data.building, body.data.room, body.data.until, body.data.description);
-                    if (!claimResult) return returnResponse(500, {}, { e: "Error claiming room" });
-                    return returnResponse(200, {}, { e: "Room claimed successfully" });
-                }
-                catch (error) {
-                    console.error("SUROOM-BACKEND > Error claiming room:", error);
-                    return returnResponse(500, {}, { e: "Error claiming room" });
-                }
+                else return returnResponse(405, {}, { e: "Method not allowed" });
+
             }
             else {
                 return returnResponse(404, {}, { e: "Endpoint not found" });

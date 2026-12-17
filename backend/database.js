@@ -950,3 +950,12 @@ async function claimRoom(user, building, room, reason, until) {
   }
 }
 module.exports.claimRoom = claimRoom;
+async function releaseRoom(user) {
+  try {
+    await pool.promise().execute('DELETE FROM claim WHERE user = ?', [user]);
+  }
+  catch (error) {
+    console.error("DATABASE > Error releasing room:", error);
+    throw error;
+  }
+}
