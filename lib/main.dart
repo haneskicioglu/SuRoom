@@ -26,6 +26,7 @@ import 'screens/sensor_debug.dart';
 // Services
 import 'theme_controller.dart';
 import 'services/auth_gate.dart';
+import 'services/user_controller.dart';
 
 
 Future<void> main() async {
@@ -45,7 +46,7 @@ Future<void> main() async {
     await user.reload();
   }
   if (user != null && user.emailVerified) {
-    final String? token = await user.getIdToken();
+    //final String? token = await user.getIdToken();
   }
 
   debugPrint('Remember me: ${prefs.getBool('rememberMe')}');
@@ -58,6 +59,14 @@ Future<void> main() async {
 
   // Start application
   runApp(const SuRoomApp());
+}
+
+Future<void> _loadUserProfile() async {
+  try {
+    await UserController.loadIfNeeded();
+  } catch (error, stackTrace) {
+    debugPrint('Could not load user profile: $error\n$stackTrace');
+  }
 }
 
 
@@ -80,7 +89,14 @@ class _SuRoomAppState extends State<SuRoomApp> {
     unawaited(_deepLinks.start());
 
     _authSubscription = FirebaseAuth.instance.userChanges().listen(
-      (user) => _deepLinks.setAuthenticated(user?.emailVerified == true),
+      (user) {
+        _deepLinks.setAuthenticated(user?.emailVerified == true);
+        if (user == null || !user.emailVerified) {
+          UserController.clear();
+        } else {
+          unawaited(_loadUserProfile());
+        }
+      },
       onError: (Object error, StackTrace stackTrace) {
         debugPrint('Auth state stream error: $error\n$stackTrace');
       },

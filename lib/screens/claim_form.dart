@@ -56,6 +56,7 @@ class _ClaimRoomPageState extends State<ClaimRoomPage> {
         }
         return;
       }
+      debugPrint('Token: $token');
       final res = await http.post(
         Uri.parse('https://suroom.youcantdrop.com/api/claimroom'),
         headers: {

@@ -280,7 +280,12 @@ const server = http.createServer(async function (req, res) {
             }
             else if (directory[0] === "claimroom") {
                 if (!user) return returnResponse(401, {}, { e: "Unauthorized. Please provide a valid Firebase ID token in the Authorization header." });
+                const userRecord = await database.getUser(user.email);
+                if (!userRecord) return returnResponse(404, {}, { e: "User not found in the database. Please use /api/me first!" });
+                if (!user.emailVerified) return returnResponse(403, {}, { e: "Email not verified. Please verify your email before claiming a room." });
                 if (req.method === "POST") {
+                    console.log(userRecord);
+                    if (userRecord.claim !== null) return returnResponse(403, {}, { e: "You have already claimed a room. Please release the room before claiming another." });
                     if (!body.exists || !body.json) return returnResponse(400, {}, { e: "Invalid request body" });
                     const room = await database.getRoom(body.data.building, body.data.room);
                     if (!room) return returnResponse(404, {}, { e: "Room not found" });
@@ -307,9 +312,8 @@ const server = http.createServer(async function (req, res) {
                     if (!body.data.reason || typeof body.data.reason !== "string" || body.data.reason.trim().length === 0 || !["Generic", "Study", "Club meeting", "Event", "Other"].includes(body.data.reason.trim())) return returnResponse(400, {}, { e: "Missing or invalid reason for claiming the room" });
                     if (body.data.description && (typeof body.data.description !== "string" || body.data.description.trim().length > 280)) return returnResponse(400, {}, { e: "Invalid description for claiming the room" });
                     body.data.description = body.data.reason.trim() + ((!body.data.description || body.data.description.trim() === "") ? "" : " - " + body.data.description.trim());
-                    if (user.claim !== null) return returnResponse(403, {}, { e: "You have already claimed a room. Please release the room before claiming another." });
                     try {
-                        const claimResult = await database.claimRoom(user.email, body.data.building, body.data.room, body.data.until, body.data.description);
+                        const claimResult = await database.claimRoom(user.email, body.data.building, body.data.room, body.data.description, body.data.until);
                         if (!claimResult) return returnResponse(500, {}, { e: "Error claiming room" });
                         return returnResponse(200, {}, { e: "Room claimed successfully" });
                     }
@@ -319,7 +323,7 @@ const server = http.createServer(async function (req, res) {
                     }
                 }
                 else if (req.method === "DELETE") {
-                    if (user.claim === null) return returnResponse(403, {}, { e: "You have not claimed any room." });
+                    if (userRecord.claim === null) return returnResponse(403, {}, { e: "You have not claimed any room." });
                     try {
                         const releaseResult = await database.releaseRoom(user.email);
                         if (!releaseResult) return returnResponse(500, {}, { e: "Error releasing room" });
