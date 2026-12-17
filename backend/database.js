@@ -676,14 +676,13 @@ async function searchEvents(building, roomcode, startDate, endDate, isClubEvent 
     }
     if (daysInRange.size > 0) {
       const dayConditions = Array.from(daysInRange).map(() => 'FIND_IN_SET(?, repeatDays) > 0').join(' OR ');
-      conditions.push(`(${dayConditions})`);
+      conditions.push(`(event.isRepeat = 0 OR (${dayConditions}))`);
       params.push(...daysInRange);
     }
   }
   if (isClubEvent) {
     conditions.push('clubCode IS NOT NULL');
   }
-
   const [rows] = await pool.promise().execute(
     `SELECT event.*, clubs.name AS club_name, clubs.code AS club_short, clubs.logoURL AS club_logo, clubs.hideCode AS club_hideCode FROM event LEFT JOIN clubs ON event.clubCode = clubs.url ${conditions.length > 0 ? 'WHERE' : ''} ${conditions.join(' AND ')}`,
     params
@@ -753,7 +752,7 @@ async function searchRooms(building, capacity) {
 module.exports.searchRooms = searchRooms;
 async function getRoom(building, code) {
   try {
-    const [rows] = await pool.promise().execute('SELECT r.*, c.user AS claimer, c.until AS claimUntil, c.reason AS claimReason, c.start AS claimStart, c.lastConfirmed AS claimLastConfirmed FROM room AS r LEFT JOIN claim AS c ON r.building = c.building AND r.code = c.room WHERE building = ? AND code = ?', [building, code]);
+    const [rows] = await pool.promise().execute('SELECT r.*, c.user AS claimer, c.until AS claimUntil, c.reason AS claimReason, c.start AS claimStart, c.lastConfirmed AS claimLastConfirmed FROM room AS r LEFT JOIN claim AS c ON r.building = c.building AND r.code = c.room WHERE r.building = ? AND r.code = ?', [building, code]);
     if (rows.length === 0) {
       return null;
     }
@@ -774,27 +773,30 @@ async function getRoom(building, code) {
 module.exports.getRoom = getRoom;
 function getCurrentEvents(rooms, events) {
   const today = new Date();
+  const dayCode = ['U', 'M', 'T', 'W', 'R', 'F', 'S'][today.getDay()];
+
   for (const event of events) {
     const startDate = new Date(event.startRepeat);
     const endDate = new Date(event.endRepeat);
-    if (today >= startDate && today <= endDate) {
-      const dayCode = ['U', 'M', 'T', 'W', 'R', 'F', 'S'][today.getDay()];
-      if (event.repeatDays.includes(dayCode)) {
-        const startTimeParts = event.startTime.split(':').map(Number);
-        const endTimeParts = event.endTime.split(':').map(Number);
-        const startTime = new Date(today.getFullYear(), today.getMonth(), today.getDate(), startTimeParts[0], startTimeParts[1], startTimeParts[2]);
-        const endTime = new Date(today.getFullYear(), today.getMonth(), today.getDate(), endTimeParts[0], endTimeParts[1], endTimeParts[2]);
-        if (today >= startTime && today <= endTime) {
-          event.currentlyHappening = true;
-          event.until = event.endTime.slice(0, 5);
-        }
-        else {
-          event.currentlyHappening = false;
-          if (today < startTime) {
-            event.until = event.startTime.slice(0, 5);
-          } else {
-            event.until = null;
-          }
+
+    startDate.setHours(0, 0, 0, 0);
+    endDate.setHours(23, 59, 59, 999);
+    const occursToday = !event.isRepeat || (typeof event.repeatDays === 'string' && event.repeatDays.includes(dayCode));
+    if (today >= startDate && today <= endDate && occursToday) {
+      const startTimeParts = event.startTime.split(':').map(Number);
+      const endTimeParts = event.endTime.split(':').map(Number);
+      const startTime = new Date(today.getFullYear(), today.getMonth(), today.getDate(), startTimeParts[0], startTimeParts[1], startTimeParts[2]);
+      const endTime = new Date(today.getFullYear(), today.getMonth(), today.getDate(), endTimeParts[0], endTimeParts[1], endTimeParts[2]);
+      if (today >= startTime && today <= endTime) {
+        event.currentlyHappening = true;
+        event.until = event.endTime.slice(0, 5);
+      }
+      else {
+        event.currentlyHappening = false;
+        if (today < startTime) {
+          event.until = event.startTime.slice(0, 5);
+        } else {
+          event.until = null;
         }
       }
     }

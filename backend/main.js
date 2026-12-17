@@ -152,6 +152,7 @@ const server = http.createServer(async function (req, res) {
                     return null;
                 }
             })();
+            const thisDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date());
             if (directory[0] === "version") {
                 returnResponse(200, {}, { version: currentVersion });
             }
@@ -193,7 +194,6 @@ const server = http.createServer(async function (req, res) {
             }
             else if (directory[0] === "search") {
                 const room = await database.searchRooms(query?.building, query?.capacity)
-                const thisDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date());
                 const events = await database.searchEvents(query?.building, undefined, thisDate, thisDate);
                 const roomIdsWithEvents = database.getCurrentEvents(room, events).map(r => {
                     if (r.currentEvent) {
@@ -214,7 +214,6 @@ const server = http.createServer(async function (req, res) {
                     const room = await database.getRoom(directory[1], directory[2]);
                     if (room === null) returnResponse(404, {}, { e: "Room not found!" });
                     else {
-                        const thisDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date());
                         const events = await database.searchEvents(directory[1], directory[2], thisDate, thisDate);
                         const roomWithEvent = database.getCurrentEvents([room], events);
                         console.log(roomWithEvent);
@@ -286,15 +285,21 @@ const server = http.createServer(async function (req, res) {
                 if (!body.exists || !body.json) return returnResponse(400, {}, { e: "Invalid request body" });
                 const room = await database.getRoom(body.data.building, body.data.room);
                 if (!room) return returnResponse(404, {}, { e: "Room not found" });
-                try {
-                    const claimResult = await database.claimRoom(user.email, body.data.building, body.data.room, body.data.until, body.data.reason);
-                    if (!claimResult) return returnResponse(500, {}, { e: "Error claiming room" });
-                    return returnResponse(200, {}, { e: "Room claimed successfully" });
-                }
-                catch (error) {
-                    console.error("SUROOM-BACKEND > Error claiming room:", error);
-                    return returnResponse(500, {}, { e: "Error claiming room" });
-                }
+                const events = await database.searchEvents(directory[1], directory[2], thisDate, thisDate);
+                const roomWithEvent = database.getCurrentEvents([room], events);
+                
+                
+                return returnResponse(200, {}, { e: "Room claim endpoint is currently disabled for testing purposes." });
+                // if (room.)
+                // try {
+                //     const claimResult = await database.claimRoom(user.email, body.data.building, body.data.room, body.data.until, body.data.reason);
+                //     if (!claimResult) return returnResponse(500, {}, { e: "Error claiming room" });
+                //     return returnResponse(200, {}, { e: "Room claimed successfully" });
+                // }
+                // catch (error) {
+                //     console.error("SUROOM-BACKEND > Error claiming room:", error);
+                //     return returnResponse(500, {}, { e: "Error claiming room" });
+                // }
             }
             else {
                 return returnResponse(404, {}, { e: "Endpoint not found" });
