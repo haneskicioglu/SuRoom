@@ -17,8 +17,6 @@ class Room {
   final dynamic currentEvent;
   final String? until;
   final List<Schedule> schedule;
-  final String? claimer;
-  final String? claimUntil;
   bool get _claimEvent =>
       currentEvent is Map && currentEvent['id'] == 'CLAIM';
 
@@ -46,8 +44,6 @@ class Room {
     this.currentEvent,
     this.until,
     required this.schedule,
-    this.claimer,
-    this.claimUntil,
   });
 
   factory Room.fromJson(Map<String, dynamic> json) {
@@ -78,8 +74,6 @@ class Room {
       schedule: (json['schedule'] as List? ?? [])
           .map((e) => Schedule.fromJson(e as Map<String, dynamic>))
           .toList(),
-      claimer: json['claimer']?.toString(),
-      claimUntil: json['claimUntil']?.toString(),
     );
   }
 
@@ -101,8 +95,6 @@ class Room {
       'currentEvent': currentEvent,
       'until': until,
       'schedule': schedule.map((e) => e.toJson()).toList(),
-      'claimer': claimer,
-      'claimUntil': claimUntil,
     };
   }
 }

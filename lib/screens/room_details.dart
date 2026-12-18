@@ -76,15 +76,6 @@ bool _isExam(Schedule s) {
       n.contains('quiz');
 }
 
-String _errorMessage(http.Response res) {
-  try {
-    final m = (jsonDecode(res.body)['e'] ?? '').toString();
-    if (m.isNotEmpty) return m;
-  } catch (_) {}
-  return 'Error: ${res.statusCode}';
-}
-
-
 Future<Room> _fetchRoom(Room fallback) async {
   try {
     final token = await FirebaseAuth.instance.currentUser?.getIdToken();
@@ -96,7 +87,7 @@ Future<Room> _fetchRoom(Room fallback) async {
     print('ROOM-API: status=${res.statusCode}');
     if (res.statusCode != 200) return fallback;
     final room = Room.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
-    print('ROOM: claimer=${room.claimer} until=${room.claimUntil} '
+    print('ROOM: claimer=${room.currentEvent?['occupier']} until=${room.until} '
         'me=${FirebaseAuth.instance.currentUser?.email}');
     return room;
   } catch (e) {
@@ -482,11 +473,8 @@ class _ClaimStatusCard extends StatefulWidget {
 class _ClaimStatusCardState extends State<_ClaimStatusCard> {
   bool _sending = false;
 
-  // Backend stores the claimer as the user's email
-  bool get _mine =>
-      widget.room.isMyClaim ||
-          (widget.room.claimer != null &&
-              widget.room.claimer == FirebaseAuth.instance.currentUser?.email);
+  // Backend gives out as "you" or "someone"
+  bool get _mine => (widget.room.currentEvent != null && widget.room.currentEvent['occupier'] == "you");
 
   Future<void> _release() async {
     setState(() => _sending = true);
@@ -509,7 +497,7 @@ class _ClaimStatusCardState extends State<_ClaimStatusCard> {
 
   @override
   Widget build(BuildContext context) {
-    final until = widget.room.claimUntil;
+    final until = widget.room.until;
     final String title;
     final String subtitle;
     if (_mine) {
