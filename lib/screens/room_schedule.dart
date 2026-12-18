@@ -19,7 +19,7 @@ Color get _availableBg => _d ? const Color(0xFF39564A) : AppColors.cream;
 Color get _availableDesc => _d ? Colors.white : AppColors.teal;
 Color get _eventBg => _d ? const Color(0xFFF2FEC3) : const Color(0xFFDDF983);
 Color get _eventText => _d ? AppColors.onLime : AppColors.dark;
-Color get _busyBg => _d ? const Color(0xFF2A453A) : AppColors.teal;
+Color get _busyBg => _d ? const Color(0xFFFFD39F) : AppColors.teal;
 
 
 class RoomScheduleScreen extends StatefulWidget {
@@ -136,7 +136,19 @@ class _RoomScheduleScreenState extends State<RoomScheduleScreen> {
         details.isEmpty ? 'Official · Scheduled class' : details,
         'CLASS',
         ));
-      } else {
+      } else if (s.id == "CLAIM")  {
+        final details = [
+          'Claimed by ' + s.contact_name,
+        ].where((t) => t.isNotEmpty).join(' · ');
+        rows.add((
+        _fmt(b),
+        _fmt(e),
+        s.event_name.isNotEmpty ? s.event_name : 'Claim',
+        details,
+        'CLAIM',
+        ));
+      }
+      else {
         final details = [
           'Official · Event',
           s.contact_name,
@@ -412,10 +424,10 @@ class _ScheduleRow extends StatelessWidget {
         titleColor = _eventText;
         descriptionColor = _eventText;
         break;
-      case 'BUSY':
+      case 'CLAIM':
         backgroundColor = _busyBg;
-        titleColor = AppColors.onCard;
-        descriptionColor = AppColors.onCard;
+        titleColor = _eventText;
+        descriptionColor = _eventText;
         break;
     }
 

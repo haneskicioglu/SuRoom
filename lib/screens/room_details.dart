@@ -588,7 +588,7 @@ class _RoomAvailabilityPreview extends StatelessWidget {
     var cursor = _dayStart;
     for (final (b, e, s) in bookings) {
       if (b - cursor > 10) rows.add((cursor, b, 'Available', true));
-      rows.add((b, e, s.type == 'course' ? 'Lecture' : 'Reserved', false));
+      rows.add((b, e, s.type == 'course' ? 'Lecture' : (s.id == "CLAIM" ? 'Claimed' : 'Reserved'), false));
       if (e > cursor) cursor = e;
     }
     if (_dayEnd - cursor > 10) rows.add((cursor, _dayEnd, 'Available', true));
