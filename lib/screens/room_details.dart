@@ -13,6 +13,7 @@ import 'claim_form.dart';
 
 import 'package:provider/provider.dart';
 import '../providers/user_provider.dart';
+import '../providers/room_provider.dart';
 
 bool get _d => ThemeController.isDark.value;
 Color get _headerBg => _d ? const Color(0xFF395E67) : AppColors.teal;
@@ -482,6 +483,7 @@ class _ClaimStatusCardState extends State<_ClaimStatusCard> {
     setState(() => _sending = false);
 
     if (error == null) {
+      context.read<RoomProvider>().load();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Room released')),
       );

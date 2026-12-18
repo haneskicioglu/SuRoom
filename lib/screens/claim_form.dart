@@ -7,6 +7,7 @@ import '../models/room.dart';
 
 import 'package:provider/provider.dart';
 import '../providers/user_provider.dart';
+import '../providers/room_provider.dart';
 
 class ClaimRoomPage extends StatefulWidget {
   final Room room;
@@ -55,6 +56,7 @@ class _ClaimRoomPageState extends State<ClaimRoomPage> {
     setState(() => _sending = false);
 
     if (error == null) {
+      context.read<RoomProvider>().load();
       Navigator.pop(context, true);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
