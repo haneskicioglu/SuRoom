@@ -359,8 +359,3 @@ class _ClaimRoomPageState extends State<ClaimRoomPage> {
   }
 }
 
-        ],
-      ),
-    );
-  }
-}

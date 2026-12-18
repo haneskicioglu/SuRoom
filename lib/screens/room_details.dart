@@ -692,8 +692,4 @@ class _RoomAvailabilityPreview extends StatelessWidget {
   }
 }
 
-        ),
-      ),
-    );
-  }
-}
+

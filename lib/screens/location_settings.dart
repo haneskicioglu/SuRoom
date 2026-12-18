@@ -20,18 +20,14 @@ class LocationScreen extends StatefulWidget {
 class _LocationScreenState extends State<LocationScreen> {
   // Keys stored in the backend under user.settings
   static const Map<String, bool> _defaults = {
-    'showNameOnClaims': true,
-    'showClaimDescription': true,
-    'claimExpiryReminder': true,
-    'checkInReminder': true,
+    'useLocationOnMaps': true,
+    'detectElevationChanges': true,
+    'useLocationWhileClaimed': true,
   };
 
   bool get _d => ThemeController.isDark.value;
 
   final Map<String, bool> _settings = Map.of(_defaults);
-  String? _name;
-  String? _email;
-  Map? _claim;
   bool _loading = true;
   String? _error;
 
@@ -41,19 +37,18 @@ class _LocationScreenState extends State<LocationScreen> {
     _load();
   }
 
-  String _time(String? v) {
-    if (v == null) return '';
-    final t = DateTime.tryParse(v)?.toLocal();
-    if (t == null) return v;
-    return '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
-  }
-
   String _errorOf(http.Response res) {
     try {
       final m = (jsonDecode(res.body)['e'] ?? '').toString();
       if (m.isNotEmpty) return m;
     } catch (_) {}
     return 'Error: ${res.statusCode}';
+  }
+
+  void _message(String text) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
   }
 
   Future<void> _load() async {
@@ -68,16 +63,13 @@ class _LocationScreenState extends State<LocationScreen> {
         Uri.parse('$_api/me'),
         headers: {'Authorization': token},
       );
-      print('Location GET: status=${res.statusCode}');
+      print('LOCATION GET: status=${res.statusCode}');
       if (res.statusCode != 200) throw Exception(_errorOf(res));
 
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       final saved = data['settings'];
       if (!mounted) return;
       setState(() {
-        _name = data['name']?.toString();
-        _email = data['email']?.toString();
-        _claim = data['claim'] is Map ? data['claim'] as Map : null;
         if (saved is Map) {
           for (final k in _defaults.keys) {
             if (saved[k] is bool) _settings[k] = saved[k] as bool;
@@ -110,25 +102,21 @@ class _LocationScreenState extends State<LocationScreen> {
           'settings': {key: value},
         }),
       );
-      print('Location PATCH: status=${res.statusCode} body=${res.body}');
+      print('LOCATION PATCH: status=${res.statusCode} body=${res.body}');
       if (res.statusCode != 200) throw Exception(_errorOf(res));
     } catch (e) {
       if (!mounted) return;
       setState(() => _settings[key] = old);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not save: $e')),
-      );
+      _message('Could not save: $e');
     }
   }
 
-  Widget _section(String title) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
-    child: Text(title,
-        style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: AppColors.dark)),
-  );
+  void _debugTest() {
+    String onOff(String k) => _settings[k]! ? 'ON' : 'OFF';
+    _message('Maps: ${onOff('useLocationOnMaps')} · '
+        'Elevation: ${onOff('detectElevationChanges')} · '
+        'Claim: ${onOff('useLocationWhileClaimed')}');
+  }
 
   Widget _card(List<Widget> children) => Container(
     decoration: BoxDecoration(
@@ -155,36 +143,20 @@ class _LocationScreenState extends State<LocationScreen> {
         style: TextStyle(fontSize: 13, color: AppColors.grey)),
   );
 
-  Widget _info(String label, String value) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+  Widget _note(String text) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
-          width: 110,
-          child: Text(label,
-              style: TextStyle(fontSize: 14, color: AppColors.grey)),
-        ),
+        Icon(Icons.info_outline, size: 18, color: AppColors.teal),
+        const SizedBox(width: 8),
         Expanded(
-          child: Text(value,
-              style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.dark)),
+          child: Text(text,
+              style: TextStyle(fontSize: 12, color: AppColors.grey)),
         ),
       ],
     ),
   );
-
-  String _claimText() {
-    final c = _claim;
-    if (c == null) return 'None';
-    final room = '${c['building'] ?? ''} ${c['room'] ?? ''}'.trim();
-    final until = c['until']?.toString();
-    return until != null && until.isNotEmpty
-        ? '$room (until ${_time(until)})'
-        : room;
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -232,25 +204,43 @@ class _LocationScreenState extends State<LocationScreen> {
         ),
       )
           : ListView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
-          _section('Location'),
           _card([
-            _switch('useMyLocation', 'Use Location',
-                      'Your location is used to direct you to the nearest room.'),
-                ],
-              ),
-          ]),
-          _section('Claim visibility'),
-          _card([
-            _switch('showNameOnClaims', 'Show my name on claims',
-                'Other students can see who claimed a room.'),
+            _switch('useLocationOnMaps', 'Use location on maps',
+                'Show where you are on the campus map.'),
             _switch(
-                'showClaimDescription',
-                'Show claim description',
-                'Your purpose and description are visible to students.'),
+                'detectElevationChanges',
+                'Detect elevation changes',
+                'Detect when you move to another floor.'),
+            _note(
+                'Elevation is calculated from GPS, so a change in '
+                    'elevation shows that you went up or down a floor. '
+                    'GPS elevation is less accurate than latitude and '
+                    'longitude, so the floor shown on screen may change '
+                    'unexpectedly. Turn this off to prevent that.'),
+            _switch(
+                'useLocationWhileClaimed',
+                'Use location while I have a claim',
+                'Confirm that you are still in the room you claimed.'),
           ]),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: _debugTest,
+            icon: Icon(Icons.bug_report_outlined,
+                color: AppColors.teal),
+            label: Text('Test location settings (debug)',
+                style: TextStyle(color: AppColors.teal)),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+              side: BorderSide(color: AppColors.teal),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+          ),
         ],
+      ),
     );
   }
 }

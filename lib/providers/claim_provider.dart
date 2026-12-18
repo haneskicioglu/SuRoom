@@ -152,7 +152,4 @@ class ClaimProvider extends ChangeNotifier {
   }
 }
 
-    super.dispose();
-  }
-}
 

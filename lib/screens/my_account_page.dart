@@ -518,7 +518,7 @@ class Accountpage extends StatelessWidget {
 
                         settingsTile(
                           icon: Icons.shield_outlined,
-                          title: 'Privacy Settings',
+                          title: 'Location Settings',
                           description: 'Location and event privacy',
                           textColor: textColor,
                           accentColor: accentColor,
