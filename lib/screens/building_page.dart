@@ -19,7 +19,7 @@ class VerticalImagePager extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PageView.builder(
-      scrollDirection: Axis.vertical, // Swipe up/down to switch images
+      scrollDirection: Axis.vertical,
       itemCount: imagePaths.length,
       itemBuilder: (context, index) {
         return Center(
