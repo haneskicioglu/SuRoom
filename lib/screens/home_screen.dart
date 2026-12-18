@@ -1,22 +1,18 @@
-import 'dart:convert';
-
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
+import 'package:provider/provider.dart';
 
 import '../app_colors.dart';
 import '../theme_controller.dart';
 import '../models/campus_event.dart';
 import '../models/room.dart';
+import '../providers/claim_provider.dart';
 import '../services/event_service.dart';
 import 'bottom_navigation.dart';
 import 'search_room_page.dart';
 import 'my_account_page.dart';
 import 'map_page.dart';
 import 'room_details.dart';
-
-const String _api = 'https://suroom.youcantdrop.com/api';
 
 bool get _d => ThemeController.isDark.value;
 Color get _appBarBg => _d ? const Color(0xFF2A2A2A) : Colors.white;
@@ -32,8 +28,6 @@ Color get _mapBg => _d ? const Color(0xFFADC834) : AppColors.lime;
 Color get _claimBg => _d ? AppColors.darkYellow : const Color(0xFF8B7B4E);
 Color get _claimText => _d ? AppColors.onCard : Colors.white;
 
-
-
 String _claimTime(String? v) {
   if (v == null) return '';
   final ms = int.tryParse(v);
@@ -42,44 +36,6 @@ String _claimTime(String? v) {
       : DateTime.tryParse(v)?.toLocal();
   if (t == null) return v;
   return '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
-}
-
-
-Future<Room?> _fetchMyClaimedRoom() async {
-  try {
-    final token = await FirebaseAuth.instance.currentUser?.getIdToken();
-    if (token == null) return null;
-
-    final me = await http.get(
-      Uri.parse('$_api/me'),
-      headers: {'Authorization': token},
-    );
-    print('ME: status=${me.statusCode}');
-    print('ME: body=${me.body}');
-    if (me.statusCode != 200) return null;
-
-    final data = jsonDecode(me.body);
-    final c = data is Map ? data['claim'] : null;
-    if (c is! Map) return null;
-
-
-    final building = c['building']?.toString();
-    final code = c['room']?.toString();
-    if (building == null || code == null) return null;
-
-    final r = await http.get(
-      Uri.parse(
-          '$_api/room/${Uri.encodeComponent(building)}/${Uri.encodeComponent(code)}'),
-      headers: {'Authorization': token},
-    );
-    print('ROOM-API: status=${r.statusCode}');
-    if (r.statusCode != 200) return null;
-
-    return Room.fromJson(jsonDecode(r.body) as Map<String, dynamic>);
-  } catch (e) {
-    print('ME: error=$e');
-    return null;
-  }
 }
 
 class HomeScreen extends StatefulWidget {
@@ -93,6 +49,11 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   late int _tab = widget.initialTab;
 
+  void _setTab(int i) {
+    setState(() => _tab = i);
+    if (i == 0) context.read<ClaimProvider>().refresh();
+  }
+
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<bool>(
@@ -101,95 +62,84 @@ class _HomeScreenState extends State<HomeScreen> {
         backgroundColor: AppColors.blue_background,
         appBar: _tab == 0
             ? _buildAppBar(context, (tab) {
-          if (tab != null) setState(() => _tab = tab);
+          if (tab != null) _setTab(tab);
         })
             : null,
         body: switch (_tab) {
           0 => const _HomeBody(),
-          1 => SearchPage(onBack: () => setState(() => _tab = 0)),
-          2 => MapPage(onBack: () => setState(() => _tab = 0)),
-          3 => Accountpage(onBack: () => setState(() => _tab = 0)),
+          1 => SearchPage(onBack: () => _setTab(0)),
+          2 => MapPage(onBack: () => _setTab(0)),
+          3 => Accountpage(onBack: () => _setTab(0)),
           _ => const _HomeBody(),
         },
         bottomNavigationBar: BottomNav(
           current: _tab,
-          onTap: (i) => setState(() => _tab = i),
+          onTap: _setTab,
         ),
       ),
     );
   }
 }
 
-class _HomeBody extends StatefulWidget {
+class _HomeBody extends StatelessWidget {
   const _HomeBody();
 
-  @override
-  State<_HomeBody> createState() => _HomeBodyState();
-}
-
-class _HomeBodyState extends State<_HomeBody> {
-  late Future<Room?> _claimed = _fetchMyClaimedRoom();
-
-  void _reload() {
-    if (!mounted) return;
-    setState(() {
-      _claimed = _fetchMyClaimedRoom();
+  void _refreshAfter(BuildContext context, Future<Object?> navigation) {
+    navigation.then((_) {
+      if (context.mounted) context.read<ClaimProvider>().refresh();
     });
   }
 
-  void _go(String route) {
-    Navigator.pushNamed(context, route).then((_) => _reload());
+  void _go(BuildContext context, String route) {
+    _refreshAfter(context, Navigator.pushNamed(context, route));
   }
 
-  void _openRoom(Room room) {
-    Navigator.push(
+  void _openRoom(BuildContext context, Room room) {
+    _refreshAfter(
       context,
-      MaterialPageRoute(
-        builder: (_) => const RoomDetails(),
-        settings: RouteSettings(arguments: {'room': room}),
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const RoomDetails(),
+          settings: RouteSettings(arguments: {'room': room}),
+        ),
       ),
-    ).then((_) => _reload());
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final room = context.watch<ClaimProvider>().myClaim;
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
       children: [
-        FutureBuilder<Room?>(
-          future: _claimed,
-          builder: (context, snap) {
-            final room = snap.data;
-            if (room != null) {
-              return _ClaimedRoomCard(
-                room: room,
-                onOpen: () => _openRoom(room),
-              );
-            }
-            return const _ActivitiesCard();
-          },
-        ),
+        room != null
+            ? _ClaimedRoomCard(
+          room: room,
+          onOpen: () => _openRoom(context, room),
+        )
+            : const _ActivitiesCard(),
         const SizedBox(height: 12),
         _ActionTile(
           icon: Icons.location_on_outlined,
           title: 'Nearest Empty Room',
           subtitle: 'Nearest rooms with no activity',
-          onClick: () => _go('/nearest_room'),
+          onClick: () => _go(context, '/nearest_room'),
         ),
         const SizedBox(height: 12),
         _ActionTile(
           icon: Icons.search,
           title: 'Search Room',
           subtitle: 'Search by room ID or filters',
-          onClick: () => _go('/search_room_page'),
+          onClick: () => _go(context, '/search_room_page'),
         ),
         const SizedBox(height: 16),
-        _CampusMapButton(onTap: () => _go('/map_page')),
+        _CampusMapButton(onTap: () => _go(context, '/map_page')),
       ],
     );
   }
 }
-
 
 class _ClaimedRoomCard extends StatelessWidget {
   final Room room;
@@ -311,8 +261,6 @@ class _ClaimedRoomCard extends StatelessWidget {
     );
   }
 }
-
-
 
 PreferredSizeWidget _buildAppBar(
     BuildContext context, void Function(int?) onReturn) {
