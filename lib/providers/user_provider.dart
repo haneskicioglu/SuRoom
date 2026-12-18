@@ -8,6 +8,8 @@ import 'package:http/http.dart' as http;
 
 import '../models/room.dart';
 
+import '../services/schedule_service.dart';
+
 class UserProvider extends ChangeNotifier {
   static const String _api = 'https://suroom.youcantdrop.com/api';
 
@@ -150,6 +152,12 @@ class UserProvider extends ChangeNotifier {
       return '$e';
     }
   }
+  Future<void> _clearScheduleCache(String building, String code) =>
+      ScheduleService.clearRoomCache(
+        buildingCode: building,
+        roomCode: code,
+        date: DateTime.now(),
+      );
   Future<String?> claim(Room room, Map<String, dynamic> fields) async {
     final token = await FirebaseAuth.instance.currentUser?.getIdToken();
     if (token == null) return 'You are not signed in';
@@ -168,6 +176,7 @@ class UserProvider extends ChangeNotifier {
       );
       print('CLAIM: status=${res.statusCode} body=${res.body}');
       if (res.statusCode == 200) {
+        await _clearScheduleCache(room.building, room.code);
         _revision++;
         await refresh();
         return null;
@@ -181,6 +190,7 @@ class UserProvider extends ChangeNotifier {
   Future<String?> release() async {
     final token = await FirebaseAuth.instance.currentUser?.getIdToken();
     if (token == null) return 'You are not signed in';
+    final released = _myClaim;
     try {
       final res = await http.delete(
         Uri.parse('$_api/claimroom'),
@@ -188,6 +198,10 @@ class UserProvider extends ChangeNotifier {
       );
       print('RELEASE: status=${res.statusCode}');
       if (res.statusCode == 200) {
+        if (released != null) {
+          await _clearScheduleCache(released.building, released.code);
+        }
+        _revision++;
         await refresh();
         return null;
       }
