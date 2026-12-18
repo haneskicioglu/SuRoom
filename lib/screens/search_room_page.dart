@@ -1,12 +1,11 @@
 import 'package:provider/provider.dart';
-import '../providers/user_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../app_colors.dart';
 import '../theme_controller.dart';
 import '../models/room.dart';
-import '../services/room_service.dart';
 import '../models/schedule.dart';
+import '../providers/room_provider.dart';
 
 class SearchPage extends StatelessWidget {
   final VoidCallback? onBack;
@@ -15,16 +14,13 @@ class SearchPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final revision = context.select<UserProvider, int>((p) => p.revision);
-    return _SearchPageContent(onBack: onBack, revision: revision);
+    return _SearchPageContent(onBack: onBack);
   }
 }
 
 class _SearchPageContent extends StatefulWidget {
   final VoidCallback? onBack;
-
-  final int revision;
-  const _SearchPageContent({this.onBack, required this.revision});
+  const _SearchPageContent({this.onBack});
 
   @override
   State<_SearchPageContent> createState() => _SearchPageContentState();
@@ -47,23 +43,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
   String searchQuery = '';
   bool ascending = true;
 
-  List<Room> allRooms = [];
-  bool loading = true;
-  String? error;
 
-  @override
-  void didUpdateWidget(covariant _SearchPageContent oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.revision != widget.revision) loadRooms();
-  }
-
-  int _request = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    loadRooms();
-  }
 
   @override
   void dispose() {
@@ -73,29 +53,22 @@ class _SearchPageContentState extends State<_SearchPageContent> {
 
   String roomName(Room r) => '${r.building} ${r.code}';
 
-  Future<void> loadRooms() async {
-    final request = ++_request;
-    setState(() {
-      loading = true;
-      error = null;
-    });
-    try {
-      final rooms = await RoomService.fetchRooms();
-      if (!mounted || request != _request) return;
-      setState(() {
-        allRooms = rooms
-            .where((r) => !_excludedBuildings.contains(r.building))
-            .toList();
-        loading = false;
-      });
-    } catch (e, s) {
-      if (!mounted || request != _request) return;
-      setState(() {
-        error = '$e\n$s';
-        loading = false;
-      });
-    }
+  List<Room> get allRooms => context
+      .watch<RoomProvider>()
+      .rooms
+      .where((r) => !_excludedBuildings.contains(r.building))
+      .toList();
+
+  bool get loading {
+    final p = context.watch<RoomProvider>();
+    return !p.loaded && p.error == null;
   }
+
+  String? get error => context.watch<RoomProvider>().error;
+
+  Future<void> loadRooms() => context.read<RoomProvider>().load();
+
+
 
   List<String> get buildingOptions {
     final list = allRooms.map((r) => r.building).toSet().toList()..sort();
