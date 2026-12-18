@@ -368,11 +368,19 @@ class _RoomDetailsBodyState extends State<_RoomDetailsBody> {
                 fontWeight: FontWeight.w500,
                 color: AppColors.onCard)),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Text(_roomName(room),
-              style: TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.onCard)),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(_roomName(room),
+                  maxLines: 1,
+                  style: TextStyle(
+                      fontSize: 32,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.onCard)),
+            ),
+          ),
+          const SizedBox(width: 12),
           CustomButton(
               text: "360°",
               onPressed: () {
