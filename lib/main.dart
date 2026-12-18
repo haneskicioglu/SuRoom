@@ -23,10 +23,12 @@ import 'screens/nearest_room.dart';
 import 'screens/tour_screen.dart';
 import 'screens/sensor_debug.dart';
 
+
 // Services
 import 'theme_controller.dart';
 import 'services/auth_gate.dart';
 import 'services/user_controller.dart';
+import 'services/notification_controller.dart'; 
 
 
 Future<void> main() async {
@@ -93,6 +95,7 @@ class _SuRoomAppState extends State<SuRoomApp> {
         _deepLinks.setAuthenticated(user?.emailVerified == true);
         if (user == null || !user.emailVerified) {
           UserController.clear();
+           NotificationController.resetDemo();
         } else {
           unawaited(_loadUserProfile());
         }
