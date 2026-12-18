@@ -14,6 +14,8 @@ import 'my_account_page.dart';
 import 'map_page.dart';
 import 'room_details.dart';
 
+import '../providers/event_provider.dart';
+
 bool get _d => ThemeController.isDark.value;
 Color get _appBarBg => _d ? const Color(0xFF2A2A2A) : Colors.white;
 Color get _logoRM => _d ? const Color(0xFF40827B) : AppColors.teal;
@@ -395,19 +397,18 @@ class _ActivitiesCard extends StatelessWidget {
               style: TextStyle(color: Colors.white70, fontSize: 14),
             ),
             const SizedBox(height: 12),
-            FutureBuilder<List<CampusEvent>>(
-              future: EventService.fetchUpcomingEvents(),
-              builder: (context, snap) {
-                if (snap.connectionState != ConnectionState.done) {
+            Builder(
+              builder: (context) {
+                final p = context.watch<EventProvider>();
+                if (!p.loaded && p.error == null) {
                   return _note('Loading events…');
                 }
-                if (snap.hasError) return _note('Events could not be loaded.');
-                final events = snap.data ?? [];
-                if (events.isEmpty) return _note('No upcoming events.');
+                if (p.error != null) return _note('Events could not be loaded.');
+                if (p.events.isEmpty) return _note('No upcoming events.');
 
                 return Column(
                   children: [
-                    for (final e in events.take(2)) ...[
+                    for (final e in p.events.take(2)) ...[
                       _EventItem(
                         day: _date(e).day.toString().padLeft(2, '0'),
                         month: _months[_date(e).month - 1],

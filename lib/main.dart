@@ -35,7 +35,7 @@ import 'services/notification_controller.dart';
 import 'package:provider/provider.dart';
 import 'providers/user_provider.dart';
 //import 'providers/room_provider.dart';
-//import 'providers/event_provider.dart';
+import 'providers/event_provider.dart';
 
 
 
@@ -69,10 +69,16 @@ Future<void> main() async {
   await ThemeController.load();
 
 
-  runApp( ChangeNotifierProvider(
-    create: (_) => UserProvider(),
-    child: const SuRoomApp(),
-  ),);
+  runApp(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => UserProvider()),
+        //ChangeNotifierProvider(create: (_) => RoomProvider()..load()),
+        ChangeNotifierProvider(create: (_) => EventProvider()..load()),
+      ],
+      child: const SuRoomApp(),
+    ),
+  );
 }
 
 Future<void> _loadUserProfile() async {
