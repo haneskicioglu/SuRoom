@@ -147,6 +147,13 @@ class _CampusActivitiesScreenState extends State<CampusActivitiesScreen> {
                     fontWeight: FontWeight.w600,
                     color: Colors.white)),
           const SizedBox(height: 6),
+          Text(
+            e.club?['code']?.toString() ?? e.club?['name']?.toString() ?? '',
+            style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+                color: AppColors.teal),
+          ),
           Row(
             children: [
               Expanded(
