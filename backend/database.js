@@ -739,14 +739,14 @@ async function searchRooms(building, capacity) {
   const conditions = [];
   const params = [];
   if (building && building.trim() !== "") {
-    conditions.push('building = ?');
+    conditions.push('r.building = ?');
     params.push(building);
   }
   if (capacity && !isNaN(capacity)) {
-    conditions.push('capacity >= ?');
+    conditions.push('r.capacity >= ?');
     params.push(capacity);
   }
-  const query = `SELECT * FROM room` + (conditions.length > 0 ? ' WHERE ' + conditions.join(' AND ') : '');
+  const query = `SELECT r.*, b.location AS building_location FROM room AS r, building AS b WHERE r.building = b.building` + (conditions.length > 0 ? ' AND ' + conditions.join(' AND ') : '');
   const [rows] = await pool.promise().execute(query, params);
   return rows.map(r => {
     if (typeof r.attributes === "string") {
@@ -755,13 +755,33 @@ async function searchRooms(building, capacity) {
     } else if (r.attributes == null) {
       r.attributes = [];
     }
+    if (r.location && r.building_location) {
+      r.location = JSON.parse(r.location);
+      r.building_location = JSON.parse(r.building_location);
+      r.floors = r.location.floors;
+      r.levels = r.location.floors.map(f => f + r.building_location.level);
+      const [tl, tr, bl, br] = r.building_location.corners;
+      r.corners = r.location.uv.map(([u, v]) => {
+        const topLat = tl[0] + u * (tr[0] - tl[0]);
+        const botLat = bl[0] + u * (br[0] - bl[0]);
+        const lat = topLat + v * (botLat - topLat);
+        const topLon = tl[1] + u * (tr[1] - tl[1]);
+        const botLon = bl[1] + u * (br[1] - bl[1]);
+        const lon = topLon + v * (botLon - topLon);
+        return [lat, lon];
+      });
+      r.uv = r.location.uv;
+      r.building_corners = r.building_location.corners;
+    }
+    delete r.location;
+    delete r.building_location;
     return r;
   });
 }
 module.exports.searchRooms = searchRooms;
 async function getRoom(building, code) {
   try {
-    const [rows] = await pool.promise().execute('SELECT * FROM room WHERE building = ? AND code = ?', [building, code]);
+    const [rows] = await pool.promise().execute('SELECT r.*, b.location AS building_location FROM room AS r, building AS b WHERE r.building = b.building AND r.building = ? AND r.code = ?', [building, code]);
     if (rows.length === 0) {
       return null;
     }
@@ -772,6 +792,26 @@ async function getRoom(building, code) {
     } else if (room.attributes == null) {
       room.attributes = [];
     }
+    if (room.location && room.building_location) {
+      room.location = JSON.parse(room.location);
+      room.building_location = JSON.parse(room.building_location);
+      room.floors = room.location.floors;
+      room.levels = room.location.floors.map(f => f + room.building_location.level);
+      const [tl, tr, bl, br] = room.building_location.corners;
+      room.corners = room.location.uv.map(([u, v]) => {
+        const topLat = tl[0] + u * (tr[0] - tl[0]);
+        const botLat = bl[0] + u * (br[0] - bl[0]);
+        const lat = topLat + v * (botLat - topLat);
+        const topLon = tl[1] + u * (tr[1] - tl[1]);
+        const botLon = bl[1] + u * (br[1] - bl[1]);
+        const lon = topLon + v * (botLon - topLon);
+        return [lat, lon];
+      });
+      room.uv = room.location.uv;
+      room.building_corners = room.building_location.corners;
+    }
+    delete room.location;
+    delete room.building_location;
     return room;
   }
   catch (error) {

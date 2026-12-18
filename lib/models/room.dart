@@ -8,7 +8,9 @@ class Room {
   final double efficiency;
   final int capacity;
   final List<String> attributes;
-  final dynamic location;
+  final List<int>? floors;
+  final List<List<double>>? uv;
+  final List<List<double>>? buildingCorners;
   final dynamic aliases;
   final String tourURL;
   final String availability;
@@ -40,7 +42,9 @@ class Room {
     required this.efficiency,
     required this.capacity,
     required this.attributes,
-    this.location,
+    this.floors,
+    this.uv,
+    this.buildingCorners,
     this.aliases,
     required this.tourURL,
     required this.availability,
@@ -65,7 +69,15 @@ class Room {
       attributes: (json['attributes'] as List? ?? [])
           .map((e) => e.toString())
           .toList(),
-      location: json['location'],
+      floors: (json['floors'] as List?)?.map((e) => (e as num).toInt()).toList() ?? [],
+      uv: (json['uv'] as List?)
+              ?.map((p) => (p as List).map((n) => (n as num).toDouble()).toList())
+              .toList() ??
+          [],
+      buildingCorners: (json['building_corners'] as List?)
+              ?.map((p) => (p as List).map((n) => (n as num).toDouble()).toList())
+              .toList() ??
+          [],
       aliases: json['aliases'],
       tourURL: json['tourURL'] ?? '',
       availability: json['availability'] ?? '',
@@ -91,7 +103,9 @@ class Room {
       'efficiency': efficiency,
       'capacity': capacity,
       'attributes': attributes,
-      'location': location,
+      'floors': floors,
+      'uv': uv,
+      'building_corners': buildingCorners,
       'aliases': aliases,
       'tourURL': tourURL,
       'availability': availability,
