@@ -13,6 +13,9 @@ import '../models/schedule.dart';
 import '../services/schedule_service.dart';
 import 'claim_form.dart';
 
+import 'package:provider/provider.dart';
+import '../providers/claim_provider.dart';
+
 const String _api = 'https://suroom.youcantdrop.com/api';
 
 bool get _d => ThemeController.isDark.value;
@@ -487,35 +490,19 @@ class _ClaimStatusCardState extends State<_ClaimStatusCard> {
 
   Future<void> _release() async {
     setState(() => _sending = true);
-    try {
-      final token = await FirebaseAuth.instance.currentUser?.getIdToken();
-      if (token == null) return;
-      final res = await http.delete(
-        Uri.parse('$_api/claimroom'),
-        headers: {'Authorization': token},
-      );
-      print('RELEASE: status=${res.statusCode}');
-      print('RELEASE: body=${res.body}');
-      if (!mounted) return;
+    final error = await context.read<ClaimProvider>().release();
+    if (!mounted) return;
+    setState(() => _sending = false);
 
-      if (res.statusCode == 200) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Room released')),
-        );
-
-        widget.onChanged();
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_errorMessage(res))),
-        );
-      }
-    } catch (e) {
-      if (!mounted) return;
+    if (error == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Connection error: $e')),
+        const SnackBar(content: Text('Room released')),
       );
-    } finally {
-      if (mounted) setState(() => _sending = false);
+      widget.onChanged();
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error)),
+      );
     }
   }
 
