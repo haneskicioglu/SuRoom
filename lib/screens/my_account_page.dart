@@ -523,7 +523,10 @@ class Accountpage extends StatelessWidget {
                           textColor: textColor,
                           accentColor: accentColor,
                           onTap: () {
-                            comingSoon(context, 'Privacy Settings');
+                            Navigator.pushNamed(
+                              context,
+                              '/privacy_settings'
+                            );
                           },
                         ),
 
