@@ -51,7 +51,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _setTab(int i) {
     setState(() => _tab = i);
-    if (i == 0) context.read<ClaimProvider>().refresh();
+
   }
 
   @override
@@ -84,36 +84,31 @@ class _HomeScreenState extends State<HomeScreen> {
 class _HomeBody extends StatelessWidget {
   const _HomeBody();
 
-  void _refreshAfter(BuildContext context, Future<Object?> navigation) {
-    navigation.then((_) {
-      if (context.mounted) context.read<ClaimProvider>().refresh();
-    });
-  }
-
   void _go(BuildContext context, String route) {
-    _refreshAfter(context, Navigator.pushNamed(context, route));
+    Navigator.pushNamed(context, route);
   }
 
   void _openRoom(BuildContext context, Room room) {
-    _refreshAfter(
-      context,
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => const RoomDetails(),
-          settings: RouteSettings(arguments: {'room': room}),
-        ),
-      ),
-    );
+    Navigator.push(context, MaterialPageRoute(
+      builder: (_) => const RoomDetails(),
+      settings: RouteSettings(arguments: {'room': room}),
+    ));
   }
 
   @override
   Widget build(BuildContext context) {
-    final room = context.watch<ClaimProvider>().myClaim;
+    final claims = context.watch<ClaimProvider>();
+    final room = claims.myClaim;
 
-    return ListView(
+    return RefreshIndicator(
+      onRefresh: claims.refresh,
+      child: ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
       children: [
+        if (claims.loading) const LinearProgressIndicator(),
+        if (claims.error != null)
+          TextButton(onPressed: claims.refresh, child: Text('${claims.error} Retry')),
         room != null
             ? _ClaimedRoomCard(
           room: room,
@@ -137,6 +132,7 @@ class _HomeBody extends StatelessWidget {
         const SizedBox(height: 16),
         _CampusMapButton(onTap: () => _go(context, '/map_page')),
       ],
+      ),
     );
   }
 }
