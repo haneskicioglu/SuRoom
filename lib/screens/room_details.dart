@@ -486,12 +486,10 @@ class _ClaimStatusCardState extends State<_ClaimStatusCard> {
     setState(() => _sending = false);
 
     if (error == null) {
-      context.read<RoomProvider>().refreshAfterClaimChange();
-      context.read<RoomProvider>().load();
+      await context.read<RoomProvider>().refreshAfterClaimChange();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Room released')),
       );
-      widget.onChanged();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error)),

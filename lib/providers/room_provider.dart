@@ -7,6 +7,7 @@ class RoomProvider extends ChangeNotifier {
   List<Room> _rooms = [];
   bool _loading = false;
   bool _loaded = false;
+  bool _reloadAfterCurrentLoad = false;
   String? _error;
 
   List<Room> get rooms => _rooms;
@@ -16,6 +17,10 @@ class RoomProvider extends ChangeNotifier {
 
   Future<void> refreshAfterClaimChange() async {
     RoomService.invalidateRooms();
+    if (_loading) {
+      _reloadAfterCurrentLoad = true;
+      return;
+    }
     await load();
   }
 
@@ -41,6 +46,10 @@ class RoomProvider extends ChangeNotifier {
     } finally {
       _loading = false;
       notifyListeners();
+      if (_reloadAfterCurrentLoad) {
+        _reloadAfterCurrentLoad = false;
+        await load();
+      }
     }
   }
 }
