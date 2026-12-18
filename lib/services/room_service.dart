@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/cupertino.dart';
 import 'package:http/http.dart' as http;
 
 import '../models/room.dart';
@@ -21,11 +22,13 @@ class RoomService {
     final generation = _generation;
     final mem = _memory;
     if (mem != null && mem.$3 == uid && now.difference(mem.$1) < _cacheTime) {
+      debugPrint('Returning cached rooms...');
       return mem.$2;
     }
 
     final url = Uri.parse('$_host/search');
     final token = await FirebaseAuth.instance.currentUser?.getIdToken();
+    debugPrint('Fetching rooms from $url');
     final response = await http.get(
       url,
       headers: {if (token != null) 'Authorization': token},

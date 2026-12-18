@@ -645,16 +645,6 @@ async function fetchClubMembers() {
   }
 }
 module.exports.fetchClubMembers = fetchClubMembers;
-async function getAllRooms() {
-  const [rows] = await pool.promise().execute('SELECT room.*, building.name AS building_name FROM room, building WHERE room.building = building.building');
-  return rows;
-}
-module.exports.getAllRooms = getAllRooms;
-async function getAllEvents() {
-  const [rows] = await pool.promise().execute('SELECT * FROM event');
-  return rows;
-}
-module.exports.getAllEvents = getAllEvents;
 async function searchEvents(building, roomcode, startDate, endDate, isClubEvent = false) {
   const conditions = [];
   const params = [];
@@ -755,6 +745,9 @@ async function searchRooms(building, capacity) {
     } else if (r.attributes == null) {
       r.attributes = [];
     }
+    if (r.attributes.includes("Internet DataPort (Student)")) {
+      r.attributes.push("Power Outlets");
+    }
     if (r.location && r.building_location) {
       r.location = JSON.parse(r.location);
       r.building_location = JSON.parse(r.building_location);
@@ -791,6 +784,9 @@ async function getRoom(building, code) {
       room.attributes = attributes ? attributes.split(",").map(f => f.trim()) : [];
     } else if (room.attributes == null) {
       room.attributes = [];
+    }
+    if (room.attributes.includes("Internet DataPort (Student)")) {
+      room.attributes.push("Power Outlets");
     }
     if (room.location && room.building_location) {
       room.location = JSON.parse(room.location);

@@ -59,6 +59,9 @@ class _ClaimRoomPageState extends State<ClaimRoomPage> {
       context.read<RoomProvider>().refreshAfterClaimChange();
       context.read<RoomProvider>().load();
       Navigator.pop(context, true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Room claimed successfully')),
+      );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error)),

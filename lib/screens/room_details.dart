@@ -481,20 +481,25 @@ class _ClaimStatusCardState extends State<_ClaimStatusCard> {
 
   Future<void> _release() async {
     setState(() => _sending = true);
-    final error = await context.read<UserProvider>().release();
-    if (!mounted) return;
-    setState(() => _sending = false);
+    final messenger = ScaffoldMessenger.of(context);
+    final userProvider = context.read<UserProvider>();
+    final roomProvider = context.read<RoomProvider>();
+    final error = await userProvider.release();
+    if (error == null) {
+    }
 
     if (error == null) {
-      await context.read<RoomProvider>().refreshAfterClaimChange();
-      ScaffoldMessenger.of(context).showSnackBar(
+      if (messenger.mounted) messenger.showSnackBar(
         const SnackBar(content: Text('Room released')),
       );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
+      await roomProvider.refreshAfterClaimChange();
+    } else if (messenger.mounted) {
+      messenger.showSnackBar(
         SnackBar(content: Text(error)),
       );
     }
+    if (!mounted) return;
+    setState(() => _sending = false);
   }
 
 
@@ -537,7 +542,7 @@ class _ClaimStatusCardState extends State<_ClaimStatusCard> {
           if (_mine)
             CustomButton(
                 text: _sending ? 'Releasing…' : 'Release Room',
-                onPressed: _sending ? () {} : _release,
+                onPressed: _sending ? null : _release,
                 fontSize: 18)
           else ...[
             const SizedBox(height: 16),
