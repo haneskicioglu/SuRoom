@@ -73,8 +73,16 @@ bool _isExam(Schedule s) {
       n.contains('quiz');
 }
 
-Future<Room> _fetchRoom(Room room) =>
-    RoomService.fetchRoomDetail(room.building, room.code);
+Future<Room> _fetchRoom(Room room) async {
+  print('FETCH-ROOM: start ${room.building} ${room.code}');
+  final r = await RoomService.fetchRoomDetail(room.building, room.code);
+  final ev = r.currentEvent;
+  print('FETCH-ROOM: availability=${r.availability} '
+      'eventId=${ev is Map ? ev['id'] : null} '
+      'occupier=${ev is Map ? ev['occupier'] : null} '
+      'isClaimed=${r.isClaimed}');
+  return r;
+}
 
 class AvailabilityCard extends StatelessWidget {
   final RoomAvailability? availability;
@@ -250,7 +258,9 @@ class _RoomDetailsBodyState extends State<_RoomDetailsBody> {
     final room = widget.initialRoom;
     final date = DateTime.now();
 
-    setState(() => _room = _fetchRoom(room));
+    setState(() {
+      _room = _fetchRoom(room);
+    });
     await ScheduleService.clearRoomCache(
       buildingCode: room.building,
       roomCode: room.code,
@@ -258,7 +268,6 @@ class _RoomDetailsBodyState extends State<_RoomDetailsBody> {
     );
     if (!mounted) return;
     setState(() {
-
       _schedules = ScheduleService.fetchSchedules(
         buildingCode: room.building,
         roomCode: room.code,
@@ -305,7 +314,7 @@ class _RoomDetailsBodyState extends State<_RoomDetailsBody> {
                   _location(room),
                   const SizedBox(height: 10),
                   !roomLoading && room.isClaimed
-                      ? _ClaimStatusCard(room: room)
+                      ? _ClaimStatusCard(room: room, onChanged: _reload)
                       : AvailabilityCard(
                       availability: av, loading: loading || roomLoading),
                   const SizedBox(height: 10),
@@ -464,11 +473,13 @@ class _RoomDetailsBodyState extends State<_RoomDetailsBody> {
 
 class _ClaimStatusCard extends StatefulWidget {
   final Room room;
-  const _ClaimStatusCard({required this.room});
+  final VoidCallback onChanged;
+  const _ClaimStatusCard({required this.room, required this.onChanged});
 
   @override
   State<_ClaimStatusCard> createState() => _ClaimStatusCardState();
 }
+
 
 class _ClaimStatusCardState extends State<_ClaimStatusCard> {
   bool _sending = false;
@@ -487,7 +498,7 @@ class _ClaimStatusCardState extends State<_ClaimStatusCard> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Room released')),
       );
-
+      widget.onChanged();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error)),
