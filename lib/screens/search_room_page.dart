@@ -134,6 +134,12 @@ class _SearchPageContentState extends State<_SearchPageContent> {
     });
   }
 
+  void refresh() {
+    setState(() {
+      loadRooms();
+    });
+  }
+
   void resetFilters() {
     setState(() {
       building = 'Any building';
@@ -481,8 +487,8 @@ class _SearchPageContentState extends State<_SearchPageContent> {
               CustomButton(
                   width: double.infinity,
                   height: 43,
-                  onPressed: search,
-                  text: 'Search'),
+                  onPressed: refresh,
+                  text: 'Refresh'),
               const SizedBox(height: 18),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
