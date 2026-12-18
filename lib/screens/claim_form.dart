@@ -56,6 +56,7 @@ class _ClaimRoomPageState extends State<ClaimRoomPage> {
     setState(() => _sending = false);
 
     if (error == null) {
+      context.read<RoomProvider>().refreshAfterClaimChange();
       context.read<RoomProvider>().load();
       Navigator.pop(context, true);
     } else {

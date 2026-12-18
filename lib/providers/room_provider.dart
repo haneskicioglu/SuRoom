@@ -14,6 +14,11 @@ class RoomProvider extends ChangeNotifier {
   bool get loaded => _loaded;
   String? get error => _error;
 
+  Future<void> refreshAfterClaimChange() async {
+    RoomService.invalidateRooms();
+    await load();
+  }
+
   // Find one room by building and code, or null if it is not in the list
   Room? find(String building, String code) {
     for (final r in _rooms) {

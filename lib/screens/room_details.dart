@@ -486,6 +486,7 @@ class _ClaimStatusCardState extends State<_ClaimStatusCard> {
     setState(() => _sending = false);
 
     if (error == null) {
+      context.read<RoomProvider>().refreshAfterClaimChange();
       context.read<RoomProvider>().load();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Room released')),
