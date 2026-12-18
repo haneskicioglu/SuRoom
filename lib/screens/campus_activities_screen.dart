@@ -262,11 +262,11 @@ class _CampusActivitiesScreenState extends State<CampusActivitiesScreen> {
           ),
         ),
       ),
-      body: FutureBuilder<List<CampusEvent>>(
-        future: _future,
-        builder: (context, snap) {
-          final loading = snap.connectionState != ConnectionState.done;
-          final shown = snap.hasData ? _shown(snap.data!) : <CampusEvent>[];
+      body: Builder(
+        builder: (context) {
+          final p = context.watch<EventProvider>();
+          final loading = !p.loaded && p.error == null;
+          final shown = _shown(p.events);
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
             children: [
@@ -311,7 +311,7 @@ class _CampusActivitiesScreenState extends State<CampusActivitiesScreen> {
               const SizedBox(height: 20),
               if (loading)
                 _message('Loading events…')
-              else if (snap.hasError)
+              else if (p.error != null)
                 _message('Events could not be loaded.')
               else if (shown.isEmpty)
                   _message('No upcoming events.')
