@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>API_KEY</key>
+	<string>AIzaSyA26at20e2Zk1SoVv8pWLMSeJ0kkokm1HI</string>
+	<key>GCM_SENDER_ID</key>
+	<string>755069772339</string>
+	<key>PLIST_VERSION</key>
+	<string>1</string>
+	<key>BUNDLE_ID</key>
+	<string>com.youcantdrop.suroom.app</string>
+	<key>PROJECT_ID</key>
+	<string>suroom-cs310</string>
+	<key>STORAGE_BUCKET</key>
+	<string>suroom-cs310.firebasestorage.app</string>
+	<key>IS_ADS_ENABLED</key>
+	<false></false>
+	<key>IS_ANALYTICS_ENABLED</key>
+	<false></false>
+	<key>IS_APPINVITE_ENABLED</key>
+	<true></true>
+	<key>IS_GCM_ENABLED</key>
+	<true></true>
+	<key>IS_SIGNIN_ENABLED</key>
+	<true></true>
+	<key>GOOGLE_APP_ID</key>
+	<string>1:755069772339:ios:344a8352aa6cc8c87ef946</string>
+</dict>
+</plist>
