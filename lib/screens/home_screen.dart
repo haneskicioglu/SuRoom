@@ -153,7 +153,7 @@ class _ClaimedRoomCard extends StatelessWidget {
         .take(3)
         .map((f) => AttributeTags.attributeIcons[f]!)
         .toList();
-    final until = room.claimUntil;
+    final until = room.until;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
