@@ -237,13 +237,7 @@ class _RoomScheduleScreenState extends State<RoomScheduleScreen> {
                   borderRadius: BorderRadius.circular(8),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(8),
-                    onTap: () {
-                      Navigator.pushReplacementNamed(
-                        context,
-                        '/room-details',
-                        arguments: {'room': room},
-                      );
-                    },
+                      onTap: () => Navigator.pop(context),
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
                       child: Column(
