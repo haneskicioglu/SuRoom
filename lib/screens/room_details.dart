@@ -1,9 +1,7 @@
-import 'dart:convert';
-
-import 'package:firebase_auth/firebase_auth.dart';
+import '../services/room_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
+
 
 import '../app_colors.dart';
 import '../theme_controller.dart';
@@ -15,8 +13,6 @@ import 'claim_form.dart';
 
 import 'package:provider/provider.dart';
 import '../providers/claim_provider.dart';
-
-const String _api = 'https://suroom.youcantdrop.com/api';
 
 bool get _d => ThemeController.isDark.value;
 Color get _headerBg => _d ? const Color(0xFF395E67) : AppColors.teal;
@@ -76,25 +72,8 @@ bool _isExam(Schedule s) {
       n.contains('quiz');
 }
 
-Future<Room> _fetchRoom(Room fallback) async {
-  try {
-    final token = await FirebaseAuth.instance.currentUser?.getIdToken();
-    final res = await http.get(
-      Uri.parse(
-          '$_api/room/${Uri.encodeComponent(fallback.building)}/${Uri.encodeComponent(fallback.code)}'),
-      headers: {if (token != null) 'Authorization': token},
-    );
-    print('ROOM-API: status=${res.statusCode}');
-    if (res.statusCode != 200) return fallback;
-    final room = Room.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
-    print('ROOM: claimer=${room.currentEvent?['occupier']} until=${room.until} '
-        'me=${FirebaseAuth.instance.currentUser?.email}');
-    return room;
-  } catch (e) {
-    print('ROOM-API: error=$e');
-    return fallback;
-  }
-}
+Future<Room> _fetchRoom(Room room) =>
+    RoomService.fetchRoomDetail(room.building, room.code);
 
 class AvailabilityCard extends StatelessWidget {
   final RoomAvailability? availability;
@@ -215,7 +194,8 @@ class RoomDetails extends StatelessWidget {
         body: const Center(child: Text('Room not found')),
       );
     }
-    return _RoomDetailsBody(initialRoom: room);
+    final revision = context.select<ClaimProvider, int>((p) => p.revision);
+    return _RoomDetailsBody(initialRoom: room, revision: revision);
   }
 }
 
@@ -244,7 +224,8 @@ AppBar _roomAppBar(BuildContext context) => AppBar(
 
 class _RoomDetailsBody extends StatefulWidget {
   final Room initialRoom;
-  const _RoomDetailsBody({required this.initialRoom});
+  final int revision;
+  const _RoomDetailsBody({required this.initialRoom, required this.revision});
 
   @override
   State<_RoomDetailsBody> createState() => _RoomDetailsBodyState();
@@ -258,10 +239,17 @@ class _RoomDetailsBodyState extends State<_RoomDetailsBody> {
     date: DateTime.now(),
   );
 
+  @override
+  void didUpdateWidget(covariant _RoomDetailsBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.revision != widget.revision) _reload();
+  }
+
   Future<void> _reload() async {
     final room = widget.initialRoom;
     final date = DateTime.now();
 
+    setState(() => _room = _fetchRoom(room));
     await ScheduleService.clearRoomCache(
       buildingCode: room.building,
       roomCode: room.code,
@@ -269,7 +257,7 @@ class _RoomDetailsBodyState extends State<_RoomDetailsBody> {
     );
     if (!mounted) return;
     setState(() {
-      _room = _fetchRoom(room);
+
       _schedules = ScheduleService.fetchSchedules(
         buildingCode: room.building,
         roomCode: room.code,
@@ -286,6 +274,12 @@ class _RoomDetailsBodyState extends State<_RoomDetailsBody> {
       body: FutureBuilder<Room>(
         future: _room,
         builder: (context, roomSnap) {
+          if (roomSnap.hasError && roomSnap.connectionState == ConnectionState.done) {
+            return Center(child: TextButton(
+              onPressed: _reload,
+              child: const Text('Could not load room. Retry'),
+            ));
+          }
           final room = roomSnap.data ?? widget.initialRoom;
           final roomLoading = roomSnap.connectionState != ConnectionState.done;
 
@@ -309,8 +303,8 @@ class _RoomDetailsBodyState extends State<_RoomDetailsBody> {
                   const SizedBox(height: 10),
                   _location(room),
                   const SizedBox(height: 10),
-                  room.isClaimed
-                      ? _ClaimStatusCard(room: room, onChanged: _reload)
+                  !roomLoading && room.isClaimed
+                      ? _ClaimStatusCard(room: room)
                       : AvailabilityCard(
                       availability: av, loading: loading || roomLoading),
                   const SizedBox(height: 10),
@@ -461,9 +455,7 @@ class _RoomDetailsBodyState extends State<_RoomDetailsBody> {
                   builder: (_) =>
                       ClaimRoomPage(room: room, freeUntil: av.until),
                 ),
-              ).then((ok) {
-                if (ok == true) _reload();
-              }),
+              ),
               fontSize: 18),
         ]));
   }
@@ -471,8 +463,7 @@ class _RoomDetailsBodyState extends State<_RoomDetailsBody> {
 
 class _ClaimStatusCard extends StatefulWidget {
   final Room room;
-  final VoidCallback onChanged;
-  const _ClaimStatusCard({required this.room, required this.onChanged});
+  const _ClaimStatusCard({required this.room});
 
   @override
   State<_ClaimStatusCard> createState() => _ClaimStatusCardState();
@@ -482,7 +473,7 @@ class _ClaimStatusCardState extends State<_ClaimStatusCard> {
   bool _sending = false;
 
   // Backend gives out as "you" or "someone"
-  bool get _mine => (widget.room.currentEvent != null && widget.room.currentEvent['occupier'] == "you");
+  bool get _mine => widget.room.isMyClaim;
 
   Future<void> _release() async {
     setState(() => _sending = true);
@@ -494,7 +485,7 @@ class _ClaimStatusCardState extends State<_ClaimStatusCard> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Room released')),
       );
-      widget.onChanged();
+
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error)),
@@ -695,6 +686,12 @@ class _RoomAvailabilityPreview extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
         ),
       ),
     );

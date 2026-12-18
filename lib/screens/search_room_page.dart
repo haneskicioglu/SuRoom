@@ -1,3 +1,5 @@
+import 'package:provider/provider.dart';
+import '../providers/claim_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../app_colors.dart';
@@ -13,14 +15,16 @@ class SearchPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _SearchPageContent(onBack: onBack);
+    final revision = context.select<ClaimProvider, int>((p) => p.revision);
+    return _SearchPageContent(onBack: onBack, revision: revision);
   }
 }
 
 class _SearchPageContent extends StatefulWidget {
   final VoidCallback? onBack;
 
-  const _SearchPageContent({this.onBack});
+  final int revision;
+  const _SearchPageContent({this.onBack, required this.revision});
 
   @override
   State<_SearchPageContent> createState() => _SearchPageContentState();
@@ -48,6 +52,14 @@ class _SearchPageContentState extends State<_SearchPageContent> {
   String? error;
 
   @override
+  void didUpdateWidget(covariant _SearchPageContent oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.revision != widget.revision) loadRooms();
+  }
+
+  int _request = 0;
+
+  @override
   void initState() {
     super.initState();
     loadRooms();
@@ -62,13 +74,14 @@ class _SearchPageContentState extends State<_SearchPageContent> {
   String roomName(Room r) => '${r.building} ${r.code}';
 
   Future<void> loadRooms() async {
+    final request = ++_request;
     setState(() {
       loading = true;
       error = null;
     });
     try {
       final rooms = await RoomService.fetchRooms();
-      if (!mounted) return;
+      if (!mounted || request != _request) return;
       setState(() {
         allRooms = rooms
             .where((r) => !_excludedBuildings.contains(r.building))
@@ -76,7 +89,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
         loading = false;
       });
     } catch (e, s) {
-      if (!mounted) return;
+      if (!mounted || request != _request) return;
       setState(() {
         error = '$e\n$s';
         loading = false;
@@ -172,6 +185,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
   }
 
   String availabilityText(Room room) {
+    if (room.isMyClaim) return 'Claimed by you';
     String response = 'Unknown availability';
     if (room.availability == 'AVAILABLE') {
       response = 'Available';
