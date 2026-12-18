@@ -6,6 +6,9 @@ import '../theme_controller.dart';
 import '../models/campus_event.dart';
 import '../services/event_service.dart';
 
+import 'package:provider/provider.dart';
+import '../providers/event_provider.dart';
+
 class CampusActivitiesScreen extends StatefulWidget {
   const CampusActivitiesScreen({super.key});
 
