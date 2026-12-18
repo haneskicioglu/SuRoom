@@ -6,7 +6,7 @@ import '../app_colors.dart';
 import '../theme_controller.dart';
 import '../models/campus_event.dart';
 import '../models/room.dart';
-import '../providers/claim_provider.dart';
+import '../providers/user_provider.dart';
 import '../services/event_service.dart';
 import 'bottom_navigation.dart';
 import 'search_room_page.dart';
@@ -97,7 +97,7 @@ class _HomeBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final claims = context.watch<ClaimProvider>();
+    final claims = context.watch<UserProvider>();
     final room = claims.myClaim;
 
     return RefreshIndicator(

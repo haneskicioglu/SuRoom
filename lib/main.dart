@@ -33,7 +33,9 @@ import 'services/notification_controller.dart';
 
 //providers
 import 'package:provider/provider.dart';
-import 'providers/claim_provider.dart';
+import 'providers/user_provider.dart';
+//import 'providers/room_provider.dart';
+//import 'providers/event_provider.dart';
 
 
 
@@ -68,7 +70,7 @@ Future<void> main() async {
 
 
   runApp( ChangeNotifierProvider(
-    create: (_) => ClaimProvider(),
+    create: (_) => UserProvider(),
     child: const SuRoomApp(),
   ),);
 }

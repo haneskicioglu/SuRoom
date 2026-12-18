@@ -1,5 +1,5 @@
 import 'package:provider/provider.dart';
-import '../providers/claim_provider.dart';
+import '../providers/user_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../app_colors.dart';
@@ -15,7 +15,7 @@ class SearchPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final revision = context.select<ClaimProvider, int>((p) => p.revision);
+    final revision = context.select<UserProvider, int>((p) => p.revision);
     return _SearchPageContent(onBack: onBack, revision: revision);
   }
 }

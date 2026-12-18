@@ -12,7 +12,7 @@ import '../services/schedule_service.dart';
 import 'claim_form.dart';
 
 import 'package:provider/provider.dart';
-import '../providers/claim_provider.dart';
+import '../providers/user_provider.dart';
 
 bool get _d => ThemeController.isDark.value;
 Color get _headerBg => _d ? const Color(0xFF395E67) : AppColors.teal;
@@ -194,7 +194,7 @@ class RoomDetails extends StatelessWidget {
         body: const Center(child: Text('Room not found')),
       );
     }
-    final revision = context.select<ClaimProvider, int>((p) => p.revision);
+    final revision = context.select<UserProvider, int>((p) => p.revision);
     return _RoomDetailsBody(initialRoom: room, revision: revision);
   }
 }
@@ -477,7 +477,7 @@ class _ClaimStatusCardState extends State<_ClaimStatusCard> {
 
   Future<void> _release() async {
     setState(() => _sending = true);
-    final error = await context.read<ClaimProvider>().release();
+    final error = await context.read<UserProvider>().release();
     if (!mounted) return;
     setState(() => _sending = false);
 

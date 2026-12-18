@@ -6,7 +6,7 @@ import '../theme_controller.dart';
 import '../models/room.dart';
 
 import 'package:provider/provider.dart';
-import '../providers/claim_provider.dart';
+import '../providers/user_provider.dart';
 
 class ClaimRoomPage extends StatefulWidget {
   final Room room;
@@ -45,21 +45,21 @@ class _ClaimRoomPageState extends State<ClaimRoomPage> {
 
   Future<void> _submit() async {
     setState(() => _sending = true);
-    try {
-      final error = await context.read<ClaimProvider>().claim(widget.room, {
-        'reason': _purpose,
-        if (_desc.text.trim().isNotEmpty) 'description': _desc.text.trim(),
-        'until': _dontKnow ? null : _fmt(_until),
-        'size': _group,
-      });
-      if (!mounted) return;
-      if (error == null) {
-        Navigator.pop(context, true);
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
-      }
-    } finally {
-      if (mounted) setState(() => _sending = false);
+    final error = await context.read<UserProvider>().claim(widget.room, {
+      'reason': _purpose,
+      if (_desc.text.trim().isNotEmpty) 'description': _desc.text.trim(),
+      'until': _dontKnow ? null : _fmt(_until),
+      'size': _group,
+    });
+    if (!mounted) return;
+    setState(() => _sending = false);
+
+    if (error == null) {
+      Navigator.pop(context, true);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error)),
+      );
     }
   }
 
