@@ -36,13 +36,19 @@ flutter pub get
 flutter emulators
 ```
 
-2. Start one (use an ID from the list above):
+The output shows one line per emulator. The first column is the emulator ID, for example:
 
 ```
-flutter emulators --launch <emulator_id>
+Medium_Phone_API_36 • Medium Phone API 36 • Google • android
 ```
 
-If the list is empty, create a virtual device in Android Studio (Device Manager) first.
+2. Start an emulator using its ID from that output:
+
+```
+flutter emulators --launch Medium_Phone_API_36
+```
+
+If no emulators are listed, create a virtual device in Android Studio (Device Manager) first.
 
 3. Check that the emulator is detected, then run the app:
 
@@ -67,6 +73,15 @@ flutter run
 ```
 
 If more than one device is connected, choose one with `flutter run -d <device_id>`.
+
+## Data Source Setup
+
+No setup is required. The app uses two hosted services:
+
+- **SuRoom backend API** at `https://suroom.youcantdrop.com/api`. It provides room search, room details, schedules, campus events, and room claims. The backend is already deployed; its source code is in the `backend/` folder for reference.
+- **Firebase Authentication** for sign-in. The Firebase configuration files are included in the repository (`lib/firebase_options.dart`, `android/app/google-services.json`, `ios/Runner/GoogleService-Info.plist`).
+
+An internet connection is required.
 
 ## Accounts
 
