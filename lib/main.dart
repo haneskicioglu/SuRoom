@@ -1,3 +1,4 @@
+import 'package:SURoom/screens/privacy_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:SURoom/screens/room_schedule.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -149,6 +150,7 @@ class _SuRoomAppState extends State<SuRoomApp> {
         '/room_schedule': (context) => const RoomScheduleScreen(),
         '/tour_screen': (context) => const WebPageScreen(),
         '/sensor_debug': (context) => const SensorDebugScreen(),
+        '/privacy_settings': (context) => const PrivacyScreen(),
       },
     );
   }
