@@ -517,7 +517,7 @@ class Accountpage extends StatelessWidget {
                         const Divider(height: 1, indent: 70),
 
                         settingsTile(
-                          icon: Icons.shield_outlined,
+                          icon: Icons.location_on_outlined,
                           title: 'Location Settings',
                           description: 'Location and event privacy',
                           textColor: textColor,
