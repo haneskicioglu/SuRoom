@@ -1,39 +1,27 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
+
 import '../models/room.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 class RoomService {
   static const String _host = 'https://suroom.youcantdrop.com/api';
   static const _cacheTime = Duration(seconds: 1);
-  static const _prefsKey = 'rooms_cache';
+  static int _generation = 0;
+  static (DateTime, List<Room>, String?)? _memory;
 
-  static (DateTime, List<Room>)? _memory;
-
+  static void invalidateRooms() {
+    _generation++;
+    _memory = null;
+  }
 
   static Future<List<Room>> fetchRooms() async {
     final now = DateTime.now();
-
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final generation = _generation;
     final mem = _memory;
-    if (mem != null && now.difference(mem.$1) < _cacheTime) return mem.$2;
-
-    final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getString(_prefsKey);
-    if (saved != null) {
-      try {
-        final data = jsonDecode(saved) as Map<String, dynamic>;
-        final time = DateTime.parse(data['time'] as String);
-        if (now.difference(time) < _cacheTime) {
-          final list = (data['items'] as List)
-              .map((j) => Room.fromJson(j as Map<String, dynamic>))
-              .toList();
-          _memory = (time, list);
-          return list;
-        }
-      } catch (_) {
-        await prefs.remove(_prefsKey);
-      }
+    if (mem != null && mem.$3 == uid && now.difference(mem.$1) < _cacheTime) {
+      return mem.$2;
     }
 
     final url = Uri.parse('$_host/search');
@@ -41,7 +29,7 @@ class RoomService {
     final response = await http.get(
       url,
       headers: {if (token != null) 'Authorization': token},
-    );
+    ).timeout(const Duration(seconds: 15));
 
     if (response.statusCode != 200) {
       throw Exception(
@@ -62,14 +50,9 @@ class RoomService {
         .map((item) => Room.fromJson(item as Map<String, dynamic>))
         .toList();
 
-    _memory = (now, rooms);
-    await prefs.setString(
-      _prefsKey,
-      jsonEncode({
-        'time': now.toIso8601String(),
-        'items': rooms.map((r) => r.toJson()).toList(),
-      }),
-    );
+    if (generation == _generation && uid == FirebaseAuth.instance.currentUser?.uid) {
+      _memory = (now, rooms, uid);
+    }
     return rooms;
   }
 
@@ -77,7 +60,10 @@ class RoomService {
   static Future<Room> fetchRoomDetail(String building, String code) async {
     final url = Uri.parse(
         '$_host/room/${Uri.encodeComponent(building)}/${Uri.encodeComponent(code)}');
-    final response = await http.get(url);
+    final token = await FirebaseAuth.instance.currentUser?.getIdToken();
+    final response = await http.get(url,
+      headers: {if (token != null) 'Authorization': token},
+    ).timeout(const Duration(seconds: 15));
 
     if (response.statusCode != 200) {
       throw Exception(
