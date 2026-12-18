@@ -28,7 +28,13 @@ import 'screens/sensor_debug.dart';
 import 'theme_controller.dart';
 import 'services/auth_gate.dart';
 import 'services/user_controller.dart';
-import 'services/notification_controller.dart'; 
+import 'services/notification_controller.dart';
+
+//providers
+import 'package:provider/provider.dart';
+import 'providers/claim_provider.dart';
+
+
 
 
 Future<void> main() async {
@@ -56,11 +62,14 @@ Future<void> main() async {
   debugPrint('Firebase user: ${user?.uid}');
   debugPrint('Email verified: ${user?.emailVerified}');
 
-  // Load saved theme
+
   await ThemeController.load();
 
-  // Start application
-  runApp(const SuRoomApp());
+
+  runApp( ChangeNotifierProvider(
+    create: (_) => ClaimProvider(),
+    child: const SuRoomApp(),
+  ),);
 }
 
 Future<void> _loadUserProfile() async {
