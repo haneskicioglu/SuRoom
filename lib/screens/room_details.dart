@@ -248,30 +248,22 @@ class _RoomDetailsBodyState extends State<_RoomDetailsBody> {
     date: DateTime.now(),
   );
 
+
   @override
   void didUpdateWidget(covariant _RoomDetailsBody oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.revision != widget.revision) _reload();
   }
 
-  Future<void> _reload() async {
+  void _reload() {
+    if (!mounted) return;
     final room = widget.initialRoom;
-    final date = DateTime.now();
-
     setState(() {
       _room = _fetchRoom(room);
-    });
-    await ScheduleService.clearRoomCache(
-      buildingCode: room.building,
-      roomCode: room.code,
-      date: date,
-    );
-    if (!mounted) return;
-    setState(() {
       _schedules = ScheduleService.fetchSchedules(
         buildingCode: room.building,
         roomCode: room.code,
-        date: date,
+        date: DateTime.now(),
       );
     });
   }

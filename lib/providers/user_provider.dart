@@ -186,7 +186,6 @@ class UserProvider extends ChangeNotifier {
       return 'Connection error: $e';
     }
   }
-  // DELETE /api/claimroom. Returns null on success, or an error message.
   Future<String?> release() async {
     final token = await FirebaseAuth.instance.currentUser?.getIdToken();
     if (token == null) return 'You are not signed in';
@@ -210,7 +209,6 @@ class UserProvider extends ChangeNotifier {
       return 'Connection error: $e';
     }
   }
-
   @override
   void dispose() {
     _authSub?.cancel();
