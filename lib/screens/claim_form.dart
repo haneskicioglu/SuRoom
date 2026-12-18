@@ -1,10 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'dart:convert';
-import 'package:http/http.dart' as http;
-import 'package:firebase_auth/firebase_auth.dart';
-
 import '../app_colors.dart';
 import '../theme_controller.dart';
 import '../models/room.dart';
@@ -50,53 +46,18 @@ class _ClaimRoomPageState extends State<ClaimRoomPage> {
   Future<void> _submit() async {
     setState(() => _sending = true);
     try {
-      final token = await FirebaseAuth.instance.currentUser?.getIdToken();
-      if (token == null) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('You are not signed in')),
-          );
-        }
-        return;
-      }
-      debugPrint('Token: $token');
-      final res = await http.post(
-        Uri.parse('https://suroom.youcantdrop.com/api/claimroom'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': token,
-        },
-        body: jsonEncode({
-          'building': widget.room.building,
-          'room': widget.room.code,
-          'reason': _purpose,
-          if (_desc.text.trim().isNotEmpty) 'description': _desc.text.trim(),
-          'until': _dontKnow ? null : _fmt(_until),
-          'size': _group,
-        }),
-      );
-      print('CLAIM: status=${res.statusCode}');
-      print('CLAIM: body=${res.body}');
+      final error = await context.read<ClaimProvider>().claim(widget.room, {
+        'reason': _purpose,
+        if (_desc.text.trim().isNotEmpty) 'description': _desc.text.trim(),
+        'until': _dontKnow ? null : _fmt(_until),
+        'size': _group,
+      });
       if (!mounted) return;
-
-      String msg = '';
-      try {
-        msg = (jsonDecode(res.body)['e'] ?? '').toString();
-      } catch (_) {}
-
-      if (res.statusCode == 200) {
-        context.read<ClaimProvider>().refresh();
+      if (error == null) {
         Navigator.pop(context, true);
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(msg.isNotEmpty ? msg : 'Error: ${res.statusCode}')),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
       }
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Connection error: $e')),
-      );
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -392,6 +353,12 @@ class _ClaimRoomPageState extends State<ClaimRoomPage> {
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
         ],
       ),
     );
