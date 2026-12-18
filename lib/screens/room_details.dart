@@ -507,9 +507,26 @@ class _ClaimStatusCardState extends State<_ClaimStatusCard> {
   }
 
 
+  Widget _info(String label, String? value) {
+    if (value == null || value.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Text.rich(
+        TextSpan(children: [
+          TextSpan(
+              text: '$label: ',
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+          TextSpan(text: value),
+        ]),
+        style: TextStyle(fontSize: 15, color: _claimText),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final until = widget.room.claimUntil;
+    final r = widget.room;
+    final until = r.claimUntil;
     final String title;
     final String subtitle;
     if (_mine) {
@@ -543,16 +560,24 @@ class _ClaimStatusCardState extends State<_ClaimStatusCard> {
                   fontSize: 16,
                   fontWeight: FontWeight.w500,
                   color: _claimText)),
+          const SizedBox(height: 8),
+          _info('Purpose', r.claimReason),
+          if (!_mine) _info('Claimed by', r.claimer),
+          _info('Claimed since',
+              r.claimStart != null ? _claimTime(r.claimStart) : null),
+          _info('Last check-in',
+              r.claimLastConfirmed != null
+                  ? _claimTime(r.claimLastConfirmed)
+                  : null),
+          const SizedBox(height: 8),
           if (_mine)
             CustomButton(
                 text: _sending ? 'Releasing…' : 'Release Room',
                 onPressed: _sending ? () {} : _release,
                 fontSize: 18)
-          else ...[
-            const SizedBox(height: 16),
+          else
             Text('Please check the room yourself to confirm',
                 style: TextStyle(fontSize: 15, color: _claimTextSoft)),
-          ],
         ],
       ),
     );

@@ -22,6 +22,7 @@ class Room {
   final String? claimReason;
   final String? claimStart;
   final String? claimLastConfirmed;
+
   bool get _claimEvent =>
       currentEvent is Map && currentEvent['id'] == 'CLAIM';
 
@@ -117,6 +118,7 @@ class Room {
       'claimReason': claimReason,
       'claimStart': claimStart,
       'claimLastConfirmed': claimLastConfirmed,
+
     };
   }
 }
