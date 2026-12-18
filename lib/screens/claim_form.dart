@@ -9,6 +9,9 @@ import '../app_colors.dart';
 import '../theme_controller.dart';
 import '../models/room.dart';
 
+import 'package:provider/provider.dart';
+import '../providers/claim_provider.dart';
+
 class ClaimRoomPage extends StatefulWidget {
   final Room room;
   final String? freeUntil;
@@ -82,6 +85,7 @@ class _ClaimRoomPageState extends State<ClaimRoomPage> {
       } catch (_) {}
 
       if (res.statusCode == 200) {
+        context.read<ClaimProvider>().refresh();
         Navigator.pop(context, true);
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
