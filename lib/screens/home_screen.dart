@@ -103,7 +103,10 @@ class _HomeBody extends StatelessWidget {
     final room = claims.myClaim;
 
     return RefreshIndicator(
-      onRefresh: claims.refresh,
+      onRefresh: () => Future.wait([
+        claims.refresh(),
+        context.read<EventProvider>().load(),
+      ]),
       child: ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
