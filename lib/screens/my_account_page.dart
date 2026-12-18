@@ -525,7 +525,7 @@ class Accountpage extends StatelessWidget {
                           onTap: () {
                             Navigator.pushNamed(
                               context,
-                              '/privacy_settings'
+                              '/location_settings'
                             );
                           },
                         ),
