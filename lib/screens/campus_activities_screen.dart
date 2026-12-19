@@ -25,8 +25,6 @@ class _CampusActivitiesScreenState extends State<CampusActivitiesScreen> {
   ];
   int _filter = 0;
 
-  late final Future<List<CampusEvent>> _future =
-  EventService.fetchUpcomingEvents();
 
 
   bool get _d => ThemeController.isDark.value;

@@ -15,6 +15,8 @@ import 'package:provider/provider.dart';
 import '../providers/user_provider.dart';
 import '../providers/room_provider.dart';
 
+
+
 bool get _d => ThemeController.isDark.value;
 Color get _headerBg => _d ? const Color(0xFF395E67) : AppColors.teal;
 Color get _freeBg => _d ? const Color(0xFF39564A) : AppColors.teal;
@@ -376,16 +378,18 @@ class _RoomDetailsBodyState extends State<_RoomDetailsBody> {
                       color: AppColors.onCard)),
             ),
           ),
-          const SizedBox(width: 12),
-          CustomButton(
-              text: "360°",
-              onPressed: () {
-                Navigator.pushNamed(context, '/tour_screen', arguments: {
-                  'url': room.tourURL,
-                  'title': _roomName(room),
-                });
-              },
-              fontSize: 18)
+          if (room.tourURL.trim().isNotEmpty) ...[
+            const SizedBox(width: 12),
+            CustomButton(
+                text: "360°",
+                onPressed: () {
+                  Navigator.pushNamed(context, '/tour_screen', arguments: {
+                    'url': room.tourURL,
+                    'title': _roomName(room),
+                  });
+                },
+                fontSize: 18),
+          ],
         ]),
         Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
