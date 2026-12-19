@@ -6,10 +6,13 @@ import '../services/room_service.dart';
 import '../models/room.dart';
 import 'dart:async';
 import 'dart:io';
+import 'dart:convert';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 bool get _d => ThemeController.isDark.value;
+
+List<int> _apiFloors = [];
 
 class VerticalImagePager extends StatelessWidget {
   final List<String> imagePaths;
@@ -126,9 +129,44 @@ class _BuildingMapState extends State<BuildingMap> {
     _loaded = true;
     final args = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
     _building = args?['building'] ?? 'Unknown';
+    _loadBuilding();
     _loadRooms();
   }
+  Future<void> _loadBuilding() async {
+    final client = HttpClient();
+    try {
+      final req = await client.getUrl(
+        Uri.parse('https://suroom.youcantdrop.com/api/buildings'),
+      );
+      final res = await req.close();
+      if (res.statusCode != 200) return;
 
+      final body = await res.transform(utf8.decoder).join();
+      final list = jsonDecode(body) as List;
+      final match = list.cast<Map<String, dynamic>>().where((b) => b['building'] == _building).firstOrNull;
+      if (match == null || !mounted) return;
+      final loc = match['location'] as Map<String, dynamic>?;
+      final corners = (loc?['corners'] as List?)?.map((c) => [(c[0] as num).toDouble(), (c[1] as num).toDouble()]).toList() ?? [];
+      final floors = (loc?['existingFloors'] as List?)?.map((f) => (f as num).toInt()).toList() ?? [];
+
+      setState(() {
+        if (corners.length == 4) {
+          _buildingCorners = corners;
+          final tl = corners[0], tr = corners[1];
+          _buildingWidthMeters = Geolocator.distanceBetween(tl[0], tl[1], tr[0], tr[1]);
+        }
+        _apiFloors = floors;
+        final allFloors = _availableFloors;
+        if (allFloors.isNotEmpty && !allFloors.contains(_floor)) {
+          _floor = allFloors.contains(0) ? 0 : allFloors.first;
+        }
+      });
+    } catch (_) {
+      // Falls back to room data if offline
+    } finally {
+      client.close();
+    }
+  }
   Future<void> _loadRooms() async {
     final all = await RoomService.fetchRooms();
     final filtered = all
@@ -139,7 +177,7 @@ class _BuildingMapState extends State<BuildingMap> {
     if (!mounted) return;
     setState(() {
       _rooms = filtered;
-      if (withCorners.isNotEmpty) {
+      if (_buildingCorners.isEmpty && withCorners.isNotEmpty) {
         _buildingCorners = withCorners.first.buildingCorners ?? [];
         final tl = _buildingCorners[0], tr = _buildingCorners[1];
         _buildingWidthMeters = Geolocator.distanceBetween(tl[0], tl[1], tr[0], tr[1]);
@@ -151,10 +189,11 @@ class _BuildingMapState extends State<BuildingMap> {
     });
   }
 
-  List<int> get _availableFloors =>
-      _rooms.expand((r) => r.floors ?? <int>[]).toSet().toList()..sort();
+  List<int> get _availableFloors => {..._apiFloors,..._rooms.expand((r) => r.floors ?? <int>[]),}.toList()..sort();
 
-  String _floorLabel(int f) => f == 0 ? 'G' : '$f';
+  String _floorLabel(int f) => f == 0 ? 'G' : (f == -1 ? 'L' : '$f');
+
+  String _floorFile(int f) => f == -1 ? 'L' : '$f';
 
   Path _roomPath(List<List<double>> uv, Size size) {
     final path = Path()..moveTo(uv[0][0] * size.width, uv[0][1] * size.height);
@@ -234,7 +273,7 @@ class _BuildingMapState extends State<BuildingMap> {
                 child: Stack(
                   children: [
                     Image.asset(
-                      'assets/images/$_building${_floor}.png',
+                      'assets/images/$_building${_floorFile(_floor)}.png',
                       errorBuilder: (_, __, ___) => const Text('Map not available'),
                     ),
                     Positioned.fill(

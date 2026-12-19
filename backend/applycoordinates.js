@@ -91,8 +91,15 @@ async function applyCoordinates() {
         console.warn(`Room ${room} in building ${buildingName} not found in database.`);
       }
     }
+    console.log(`Applying coordinates for building: ${buildingName}`);
     const result = await pool.promise().execute(`UPDATE building SET location = ? WHERE building = ?`, [JSON.stringify({
       level: levelMapping[buildingName] || 0,
+      existingFloors: coords.images.map(img => {
+        let floor = img.file_name.substring(img.file_name.length - 5, img.file_name.length - 4);
+        if (floor === "G") floor = "0";
+        else if (floor === "L") floor = "-1";
+        return parseInt(floor);
+      }),
       corners: cornerCoordinates[buildingName] || []
     }), buildingName]);
     if (result[0].affectedRows === 0) {
