@@ -318,6 +318,9 @@ const server = http.createServer(async function (req, res) {
             else if (directory[0] === "searchevents") {
                 returnResponse(200, {}, await database.searchEvents(query?.building, query?.room, query?.startDate, query?.endDate, query?.clubEvent));
             }
+            else if (directory[0] === "buildings") {
+                returnResponse(200, {}, await database.getBuildings());
+            }
             else if (directory[0] === "register") {
                 if (req.method !== "POST") return returnResponse(405, {}, { e: "Method not allowed" });
                 if (!body.exists || !body.json) return returnResponse(400, {}, { e: "Invalid request body" });

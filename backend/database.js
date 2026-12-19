@@ -765,6 +765,7 @@ async function searchRooms(building, capacity) {
       });
       r.uv = r.location.uv;
       r.building_corners = r.building_location.corners;
+      r.building_floors = r.building_location.floors;
     }
     delete r.location;
     delete r.building_location;
@@ -805,6 +806,7 @@ async function getRoom(building, code) {
       });
       room.uv = room.location.uv;
       room.building_corners = room.building_location.corners;
+      room.building_floors = room.building_location.floors;
     }
     delete room.location;
     delete room.building_location;
@@ -816,6 +818,22 @@ async function getRoom(building, code) {
   }
 }
 module.exports.getRoom = getRoom;
+async function getBuildings() {
+  try {
+    const [rows] = await pool.promise().execute('SELECT * FROM building');
+    return rows.map(r => {
+      if (r.location) {
+        r.location = JSON.parse(r.location);
+      }
+      return r;
+    });
+  }
+  catch (error) {
+    console.error("DATABASE > Error fetching buildings:", error);
+    throw error;
+  }
+}
+module.exports.getBuildings = getBuildings;
 function getCurrentEvents(rooms, events) {
   const today = new Date();
   const dayCode = ['U', 'M', 'T', 'W', 'R', 'F', 'S'][today.getDay()];
