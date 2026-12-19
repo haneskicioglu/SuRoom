@@ -23,12 +23,12 @@
       <root url="file://$USER_HOME$/.pub-cache/hosted/pub.dev/app_links_web-1.0.5" />
       <root url="file://$USER_HOME$/.pub-cache/hosted/pub.dev/permission_handler-13.1.1" />
       <root url="file://$USER_HOME$/.pub-cache/hosted/pub.dev/permission_handler_html-0.1.5" />
-      <root url="file://$USER_HOME$/.pub-cache/hosted/pub.dev/geolocator_apple-2.5.0" />
-      <root url="file://$USER_HOME$/.pub-cache/hosted/pub.dev/geolocator_web-4.2.0" />
-      <root url="file://$USER_HOME$/.pub-cache/hosted/pub.dev/geolocator_android-5.3.0" />
-      <root url="file://$USER_HOME$/.pub-cache/hosted/pub.dev/geolocator_linux-0.3.0" />
-      <root url="file://$USER_HOME$/.pub-cache/hosted/pub.dev/shared_preferences_foundation-2.6.2" />
-      <root url="file://$USER_HOME$/.pub-cache/hosted/pub.dev/geolocator-14.2.0" />
+      <root url="file://$USER_HOME$/.pub-cache/hosted/pub.dev/shared_preferences_foundation-2.5.7" />
+      <root url="file://$USER_HOME$/.pub-cache/hosted/pub.dev/geolocator-14.1.2" />
+      <root url="file://$USER_HOME$/.pub-cache/hosted/pub.dev/geolocator_android-5.2.1" />
+      <root url="file://$USER_HOME$/.pub-cache/hosted/pub.dev/geolocator_web-4.1.4" />
+      <root url="file://$USER_HOME$/.pub-cache/hosted/pub.dev/geolocator_apple-2.4.4" />
+      <root url="file://$USER_HOME$/.pub-cache/hosted/pub.dev/geolocator_linux-0.2.6" />
     </CLASSES>
     <JAVADOC />
     <SOURCES />

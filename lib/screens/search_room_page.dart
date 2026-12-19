@@ -200,7 +200,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
         if(_d){
           return const Color(0xFFD0A2FF);
         }
-        return const Color(0xFF532A7C);
+        return const Color(0xFFAB63FF);
       }
       if(_d){
         return const Color(0xFFFC8D83);
@@ -208,7 +208,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
       return const Color(0xFFFE6F6F);
     }
     else if (room.availability == 'CLAIMED') {
-      return const Color(0xFF8D7B47);
+      return const Color(0xFFFFB84E);
     }
     return Colors.teal;
   }   
