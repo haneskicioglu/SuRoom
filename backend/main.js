@@ -44,6 +44,7 @@ const server = http.createServer(async function (req, res) {
         const directory = req.url.substring(1).split("/");
         let query = directory.pop().split("?");
         directory.push(query.shift());
+        for (let i = 0; i < directory.length; i++) directory[i] = decodeURIComponent(directory[i]);
         if (query.length) query = query[0];
         if (query.includes("&")) {
             query = query.split("&").reduce((acc, curr) => {
