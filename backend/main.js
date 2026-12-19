@@ -336,9 +336,6 @@ const server = http.createServer(async function (req, res) {
                     if (error.code === 'auth/email-already-exists') {
                         return returnResponse(409, {}, { e: "Email already exists" });
                     }
-                    else if (error.code === 'auth/password-does-not-meet-requirements') {
-                        return returnResponse(400, {}, { e: "Weak password: "+error.message });
-                    }
                     else if (error.code === 'auth/invalid-email') {
                         return returnResponse(400, {}, { e: "Invalid email format" });
                     }
@@ -349,6 +346,9 @@ const server = http.createServer(async function (req, res) {
                         return returnResponse(429, {}, { e: "Too many requests. Please try again later." });
                     }
                     else if (error.code === 'auth/internal-error') {
+                        if (error.message && error.message.includes("PASSWORD_DOES_NOT_MEET_REQUIREMENTS")) {
+                            return returnResponse(400, {}, {e: `Your password is missing these requirements:\n${error.message.match(/Missing password requirements:\s*\[([^\]]+)\]/i)[1].split(/,\s*/).map(requirement => requirement.trim()).filter(Boolean).map(r => `· ${r}`).join("\n")}`});
+                        }
                         return returnResponse(500, {}, { e: "Internal error: "+ error.message });
                     }
                     else {
