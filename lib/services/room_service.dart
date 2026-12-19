@@ -65,15 +65,11 @@ class RoomService {
 
   static Future<Room> fetchRoomDetail(String building, String code) async {
     final url = Uri.parse(
-        '$_host/room/${Uri.encodeComponent(building)}/${Uri.encodeComponent(
-            code)}');
-    debugPrint('DETAIL-1 URL: $url');
+        '$_host/room/${Uri.encodeComponent(building)}/${Uri.encodeComponent(Uri.encodeComponent(code))}');
     final token = await FirebaseAuth.instance.currentUser?.getIdToken();
     final response = await http.get(url,
       headers: {if (token != null) 'Authorization': token},
     ).timeout(const Duration(seconds: 15));
-    debugPrint(
-        'DETAIL-2 STATUS: ${response.statusCode}  BODY: ${response.body}');
 
     if (response.statusCode != 200) {
       throw Exception(
@@ -82,7 +78,6 @@ class RoomService {
     }
 
     final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-    debugPrint('DETAIL-3 JSON OK');
     return Room.fromJson(decoded as Map<String, dynamic>);
   }
 }

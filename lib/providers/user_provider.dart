@@ -113,7 +113,7 @@ class UserProvider extends ChangeNotifier {
 
     final r = await http.get(
       Uri.parse(
-          '$_api/room/${Uri.encodeComponent(building)}/${Uri.encodeComponent(code)}'),
+          '$_api/room/${Uri.encodeComponent(building)}/${Uri.encodeComponent(Uri.encodeComponent(code))}'),
       headers: {'Authorization': token},
     );
     print('ROOM-API: status=${r.statusCode}');

@@ -58,7 +58,7 @@ class ScheduleService {
 
     final url = Uri.parse('$_host/schedule/'
         '${Uri.encodeComponent(buildingCode)}/'
-        '${Uri.encodeComponent(roomCode)}/$day');
+        '${Uri.encodeComponent(Uri.encodeComponent(roomCode))}/$day');
     final token = await FirebaseAuth.instance.currentUser?.getIdToken();
     final response = await http.get(
       url,
