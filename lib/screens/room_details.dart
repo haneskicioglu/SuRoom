@@ -378,18 +378,16 @@ class _RoomDetailsBodyState extends State<_RoomDetailsBody> {
                       color: AppColors.onCard)),
             ),
           ),
-          if (room.tourURL.trim().isNotEmpty) ...[
-            const SizedBox(width: 12),
-            CustomButton(
-                text: "360°",
-                onPressed: () {
-                  Navigator.pushNamed(context, '/tour_screen', arguments: {
-                    'url': room.tourURL,
-                    'title': _roomName(room),
-                  });
-                },
-                fontSize: 18),
-          ],
+          const SizedBox(width: 12),
+          CustomButton(
+              text: "360°",
+              onPressed: () {
+                Navigator.pushNamed(context, '/tour_screen', arguments: {
+                  'url': room.tourURL,
+                  'title': _roomName(room),
+                });
+              },
+              fontSize: 18)
         ]),
         Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
