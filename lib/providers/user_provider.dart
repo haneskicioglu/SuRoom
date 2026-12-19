@@ -15,7 +15,9 @@ class UserProvider extends ChangeNotifier {
 
   UserProvider() {
     // Refresh on login, clear on logout
-    _authSub = FirebaseAuth.instance.authStateChanges().listen((_) => refresh());
+    _authSub = FirebaseAuth.instance.authStateChanges().listen(
+      (_) => refresh(),
+    );
   }
 
   StreamSubscription<User?>? _authSub;
@@ -23,6 +25,7 @@ class UserProvider extends ChangeNotifier {
   String? _email;
   bool _emailVerified = false;
   Map<String, dynamic> _settings = {};
+  Map<String, dynamic>? _claim;
   Room? _myClaim;
   bool _loading = false;
   String? _error;
@@ -33,8 +36,9 @@ class UserProvider extends ChangeNotifier {
   String? get email => _email;
   bool get emailVerified => _emailVerified;
   Map<String, dynamic> get settings => _settings;
+  Map<String, dynamic>? get claimInfo => _claim;
   Room? get myClaim => _myClaim;
-  bool get hasClaim => _myClaim != null;
+  bool get hasClaim => _claim != null;
   bool get loading => _loading;
   String? get error => _error;
 
@@ -48,6 +52,7 @@ class UserProvider extends ChangeNotifier {
     _email = null;
     _emailVerified = false;
     _settings = {};
+    _claim = null;
     _myClaim = null;
   }
 
@@ -95,7 +100,10 @@ class UserProvider extends ChangeNotifier {
       _settings = data['settings'] is Map
           ? Map<String, dynamic>.from(data['settings'] as Map)
           : {};
-      _myClaim = await _loadClaimRoom(data['claim'], token);
+      _claim = data['claim'] is Map
+          ? Map<String, dynamic>.from(data['claim'] as Map)
+          : null;
+      _myClaim = await _loadClaimRoom(_claim, token);
     } catch (e) {
       print('USER-PROVIDER: error=$e');
       _error = '$e';
@@ -113,7 +121,8 @@ class UserProvider extends ChangeNotifier {
 
     final r = await http.get(
       Uri.parse(
-          '$_api/room/${Uri.encodeComponent(building)}/${Uri.encodeComponent(Uri.encodeComponent(code))}'),
+        '$_api/room/${Uri.encodeComponent(building)}/${Uri.encodeComponent(Uri.encodeComponent(code))}',
+      ),
       headers: {'Authorization': token},
     );
     print('ROOM-API: status=${r.statusCode}');
@@ -121,7 +130,6 @@ class UserProvider extends ChangeNotifier {
     return Room.fromJson(jsonDecode(r.body) as Map<String, dynamic>);
   }
 
-  // PATCH /api/me settings. Returns null on success, or an error message.
   Future<String?> updateSetting(String key, bool value) async {
     final old = _settings[key];
     _settings[key] = value;
@@ -131,10 +139,7 @@ class UserProvider extends ChangeNotifier {
       if (token == null) throw Exception('You are not signed in');
       final res = await http.patch(
         Uri.parse('$_api/me'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': token,
-        },
+        headers: {'Content-Type': 'application/json', 'Authorization': token},
         body: jsonEncode({
           'settings': {key: value},
         }),
@@ -164,10 +169,7 @@ class UserProvider extends ChangeNotifier {
     try {
       final res = await http.post(
         Uri.parse('$_api/claimroom'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': token,
-        },
+        headers: {'Content-Type': 'application/json', 'Authorization': token},
         body: jsonEncode({
           'building': room.building,
           'room': room.code,
@@ -186,6 +188,7 @@ class UserProvider extends ChangeNotifier {
       return 'Connection error: $e';
     }
   }
+
   Future<String?> release() async {
     final token = await FirebaseAuth.instance.currentUser?.getIdToken();
     if (token == null) return 'You are not signed in';
@@ -209,14 +212,10 @@ class UserProvider extends ChangeNotifier {
       return 'Connection error: $e';
     }
   }
+
   @override
   void dispose() {
     _authSub?.cancel();
     super.dispose();
   }
 }
-
-
-
-
-

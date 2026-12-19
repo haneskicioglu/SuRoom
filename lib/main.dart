@@ -2,13 +2,19 @@ import 'package:SURoom/screens/location_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:SURoom/screens/room_schedule.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import 'deeplink_handler.dart';
+
 import 'dart:async';
 
 // Firebase
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+
 import 'firebase_options.dart';
+
+import 'package:firebase_app_check/firebase_app_check.dart';
+import 'package:flutter/foundation.dart';
 
 // Screens
 import 'app_colors.dart';
@@ -23,29 +29,34 @@ import 'screens/login.dart';
 import 'screens/nearest_room.dart';
 import 'screens/tour_screen.dart';
 import 'screens/sensor_debug.dart';
-
+import 'providers/location_provider.dart';
 
 // Services
 import 'theme_controller.dart';
 import 'services/auth_gate.dart';
 import 'services/user_controller.dart';
+import 'services/location_service.dart';
 import 'services/notification_controller.dart';
 
 //providers
 import 'package:provider/provider.dart';
+
 import 'providers/user_provider.dart';
 import 'providers/room_provider.dart';
 import 'providers/event_provider.dart';
-
-
-
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Initialize Firebase
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await FirebaseAppCheck.instance.activate(
+    providerAndroid: kDebugMode
+        ? const AndroidDebugProvider()
+        : const AndroidPlayIntegrityProvider(),
+    providerApple: kDebugMode
+        ? const AppleDebugProvider()
+        : const AppleAppAttestWithDeviceCheckFallbackProvider(),
   );
 
   // Debug authentication persistence
@@ -65,14 +76,13 @@ Future<void> main() async {
   debugPrint('Firebase user: ${user?.uid}');
   debugPrint('Email verified: ${user?.emailVerified}');
 
-
   await ThemeController.load();
-
 
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => UserProvider()),
+        ChangeNotifierProvider<LocationProvider>(lazy: false,create: (context) => LocationProvider(service: LocationService(),userProvider: context.read<UserProvider>())),
         ChangeNotifierProvider(create: (_) => RoomProvider()..load()),
         ChangeNotifierProvider(create: (_) => EventProvider()..load()),
       ],
@@ -89,13 +99,13 @@ Future<void> _loadUserProfile() async {
   }
 }
 
-
 class SuRoomApp extends StatefulWidget {
   const SuRoomApp({super.key});
 
   @override
   State<SuRoomApp> createState() => _SuRoomAppState();
 }
+
 class _SuRoomAppState extends State<SuRoomApp> {
   final _navigatorKey = GlobalKey<NavigatorState>();
   late final DeepLinkHandler _deepLinks;
@@ -113,7 +123,7 @@ class _SuRoomAppState extends State<SuRoomApp> {
         _deepLinks.setAuthenticated(user?.emailVerified == true);
         if (user == null || !user.emailVerified) {
           UserController.clear();
-           NotificationController.resetDemo();
+          NotificationController.resetDemo();
         } else {
           unawaited(_loadUserProfile());
         }
@@ -123,12 +133,14 @@ class _SuRoomAppState extends State<SuRoomApp> {
       },
     );
   }
+
   @override
   void dispose() {
     unawaited(_authSubscription?.cancel());
     unawaited(_deepLinks.dispose());
     super.dispose();
   }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -163,4 +175,3 @@ class _SuRoomAppState extends State<SuRoomApp> {
     );
   }
 }
-
