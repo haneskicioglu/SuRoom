@@ -487,8 +487,6 @@ class _ClaimStatusCardState extends State<_ClaimStatusCard> {
     final userProvider = context.read<UserProvider>();
     final roomProvider = context.read<RoomProvider>();
     final error = await userProvider.release();
-    if (error == null) {
-    }
 
     if (error == null) {
       if (messenger.mounted) messenger.showSnackBar(

@@ -337,7 +337,7 @@ const server = http.createServer(async function (req, res) {
                         return returnResponse(409, {}, { e: "Email already exists" });
                     }
                     else if (error.code === 'auth/invalid-password') {
-                        return returnResponse(400, {}, { e: "Password doesn't meet the requirements" });
+                        return returnResponse(400, {}, { e: "Weak password: "+error.message });
                     }
                     else if (error.code === 'auth/invalid-email') {
                         return returnResponse(400, {}, { e: "Invalid email format" });
