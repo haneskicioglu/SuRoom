@@ -19,6 +19,7 @@ Color get _availableBg => _d ? const Color(0xFF39564A) : AppColors.cream;
 Color get _availableDesc => _d ? Colors.white : AppColors.teal;
 Color get _eventBg => _d ? const Color(0xFFF2FEC3) : const Color(0xFFDDF983);
 Color get _eventText => _d ? AppColors.onLime : AppColors.dark;
+Color get _claimText => _d ? AppColors.onLime : Colors.white;
 Color get _busyBg => _d ? const Color(0xFFFFD39F) : AppColors.teal;
 
 
@@ -426,8 +427,8 @@ class _ScheduleRow extends StatelessWidget {
         break;
       case 'CLAIM':
         backgroundColor = _busyBg;
-        titleColor = _eventText;
-        descriptionColor = _eventText;
+        titleColor = _claimText;
+        descriptionColor = _claimText;
         break;
     }
 
