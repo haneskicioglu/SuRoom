@@ -336,7 +336,7 @@ const server = http.createServer(async function (req, res) {
                     if (error.code === 'auth/email-already-exists') {
                         return returnResponse(409, {}, { e: "Email already exists" });
                     }
-                    else if (error.code === 'auth/invalid-password') {
+                    else if (error.code === 'auth/password-does-not-meet-requirements') {
                         return returnResponse(400, {}, { e: "Weak password: "+error.message });
                     }
                     else if (error.code === 'auth/invalid-email') {
@@ -349,7 +349,7 @@ const server = http.createServer(async function (req, res) {
                         return returnResponse(429, {}, { e: "Too many requests. Please try again later." });
                     }
                     else if (error.code === 'auth/internal-error') {
-                        return returnResponse(500, {}, { e: "Internal error. Please try again later." });
+                        return returnResponse(500, {}, { e: "Internal error: "+ error.message });
                     }
                     else {
                         console.error("Error creating new user:", error);
