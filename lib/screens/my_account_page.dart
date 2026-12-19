@@ -534,12 +534,12 @@ class Accountpage extends StatelessWidget {
 
                         settingsTile(
                           icon: Icons.groups_outlined,
-                          title: 'Co-Host Privacy',
-                          description: 'Manage co-host permissions',
+                          title: 'Club Preferences',
+                          description: 'Manage club preferences',
                           textColor: textColor,
                           accentColor: accentColor,
                           onTap: () {
-                            comingSoon(context, 'Co-Host Privacy');
+                            comingSoon(context, 'Club-Preferences');
                           },
                         ),
                       ],
