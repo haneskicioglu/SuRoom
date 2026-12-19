@@ -155,7 +155,7 @@ class _CampusActivitiesScreenState extends State<CampusActivitiesScreen> {
             style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w600,
-                color: AppColors.teal),
+                color: Colors.white),
           ),
           Row(
             children: [
