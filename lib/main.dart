@@ -125,6 +125,7 @@ class _SuRoomAppState extends State<SuRoomApp> {
         if (user == null || !user.emailVerified) {
           UserController.clear();
           NotificationController.resetDemo();
+            context.read<ScheduleProvider>().clear();
         } else {
           unawaited(_loadUserProfile());
         }
