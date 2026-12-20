@@ -120,21 +120,38 @@ class _SuRoomAppState extends State<SuRoomApp> {
     _deepLinks = DeepLinkHandler(_navigatorKey);
     unawaited(_deepLinks.start());
 
-    _authSubscription = FirebaseAuth.instance.userChanges().listen(
-      (user) {
-        _deepLinks.setAuthenticated(user?.emailVerified == true);
-        if (user == null || !user.emailVerified) {
-          UserController.clear();
-          NotificationController.resetDemo();
-            context.read<ScheduleProvider>().clear();
-        } else {
-          unawaited(_loadUserProfile());
-        }
-      },
-      onError: (Object error, StackTrace stackTrace) {
-        debugPrint('Auth state stream error: $error\n$stackTrace');
-      },
-    );
+  _authSubscription = FirebaseAuth.instance.userChanges().listen( (user) {
+      if (!mounted) return;
+
+      _deepLinks.setAuthenticated(
+         user?.emailVerified == true,
+      );
+ 
+     context.read<NotificationProvider>().setUser(
+       user?.emailVerified == true
+           ? user?.uid
+           : null,
+     );
+
+     if (user == null || !user.emailVerified) {
+        UserController.clear();
+
+        context.read<ScheduleProvider>().clear();
+     }
+     else {
+      unawaited(_loadUserProfile());
+     }
+  },
+
+   onError: (
+     Object error,
+     StackTrace stackTrace,
+   ) {
+     debugPrint(
+      'Auth state stream error: $error\n$stackTrace',
+     );
+    },
+   );
   }
 
   @override
