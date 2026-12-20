@@ -82,6 +82,7 @@ Future<void> main() async {
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => UserProvider()),
+        ChangeNotifierProvider(create: (_) => ScheduleProvider()),
         ChangeNotifierProvider<LocationProvider>(lazy: false,create: (context) => LocationProvider(service: LocationService(),userProvider: context.read<UserProvider>())),
         ChangeNotifierProvider(create: (_) => RoomProvider()..load()),
         ChangeNotifierProvider(create: (_) => EventProvider()..load()),
