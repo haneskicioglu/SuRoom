@@ -5,11 +5,21 @@ import '../services/schedule_service.dart';
 
 class ScheduleProvider extends ChangeNotifier {
   final Map<String, List<Schedule>> _schedules = {};
+
   final Set<String> _loading = {};
+
   final Map<String, String> _errors = {};
 
-  String _key(String building, String room, DateTime date) {
-    return '$building-$room-${date.year}-${date.month}-${date.day}';
+  int _generation = 0;
+  bool _disposed = false;
+
+  String _key(
+    String building,
+    String room,
+    DateTime date,
+  ) {
+    return '$building-$room-'
+        '${date.year}-${date.month}-${date.day}';
   }
 
   List<Schedule> getSchedules(
@@ -17,7 +27,9 @@ class ScheduleProvider extends ChangeNotifier {
     String room,
     DateTime date,
   ) {
-    return _schedules[_key(building, room, date)] ?? const [];
+    final key = _key(building, room, date);
+
+    return _schedules[key] ?? const [];
   }
 
   bool isLoading(
@@ -25,7 +37,9 @@ class ScheduleProvider extends ChangeNotifier {
     String room,
     DateTime date,
   ) {
-    return _loading.contains(_key(building, room, date));
+    final key = _key(building, room, date);
+
+    return _loading.contains(key);
   }
 
   String? getError(
@@ -33,7 +47,9 @@ class ScheduleProvider extends ChangeNotifier {
     String room,
     DateTime date,
   ) {
-    return _errors[_key(building, room, date)];
+    final key = _key(building, room, date);
+
+    return _errors[key];
   }
 
   bool hasData(
@@ -41,7 +57,9 @@ class ScheduleProvider extends ChangeNotifier {
     String room,
     DateTime date,
   ) {
-    return _schedules.containsKey(_key(building, room, date));
+    final key = _key(building, room, date);
+
+    return _schedules.containsKey(key);
   }
 
   Future<void> loadSchedules({
@@ -50,35 +68,76 @@ class ScheduleProvider extends ChangeNotifier {
     required DateTime date,
     bool forceRefresh = false,
   }) async {
-    final key = _key(buildingCode, roomCode, date);
+    final key = _key(
+      buildingCode,
+      roomCode,
+      date,
+    );
 
-    if (_loading.contains(key)) return;
+    if (_disposed || _loading.contains(key)) return;
+
+    final generation = _generation;
 
     _loading.add(key);
     _errors.remove(key);
+
     notifyListeners();
 
     try {
-      if (forceRefresh) {
-        await ScheduleService.clearRoomCache(
-          buildingCode: buildingCode,
-          roomCode: roomCode,
-          date: date,
-        );
-      }
-
       final result = await ScheduleService.fetchSchedules(
         buildingCode: buildingCode,
         roomCode: roomCode,
         date: date,
+        forceRefresh: forceRefresh,
       );
+
+      if (_disposed || generation != _generation) return;
 
       _schedules[key] = List.unmodifiable(result);
     } catch (e) {
+      if (_disposed || generation != _generation) return;
+
       _errors[key] = e.toString();
+
+      debugPrint('SCHEDULE-PROVIDER: $e');
     } finally {
-      _loading.remove(key);
-      notifyListeners();
+      if (!_disposed && generation == _generation) {
+        _loading.remove(key);
+        notifyListeners();
+      }
     }
+  }
+
+  Future<void> refreshSchedules({
+    required String buildingCode,
+    required String roomCode,
+    required DateTime date,
+  }) async {
+    await loadSchedules(
+      buildingCode: buildingCode,
+      roomCode: roomCode,
+      date: date,
+      forceRefresh: true,
+    );
+  }
+
+  void clear() {
+    if (_disposed) return;
+
+    _generation++;
+
+    _schedules.clear();
+    _loading.clear();
+    _errors.clear();
+
+    ScheduleService.clearMemory();
+
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }
