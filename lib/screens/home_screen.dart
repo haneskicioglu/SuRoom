@@ -322,10 +322,35 @@ PreferredSizeWidget _buildAppBar(
               ),
             ],
           ),
-          child: IconButton(
-            icon: Icon(Icons.notifications_none, color: _bellIcon),
-            onPressed: () => Navigator.pushNamed(context, '/notifications'),
-          ),
+         child: Selector<NotificationProvider, int>(
+  selector: (_, provider) => provider.unreadCount,
+
+  builder: (context, unreadCount, child) {
+    return IconButton(
+      icon: Badge(
+        isLabelVisible: unreadCount > 0,
+        backgroundColor: Colors.red,
+        textColor: Colors.white,
+
+        label: Text(
+          unreadCount > 99
+              ? '99+'
+              : unreadCount.toString(),
+        ),
+
+        child: Icon(
+          Icons.notifications_none,
+          color: _bellIcon,
+        ),
+      ),
+
+      onPressed: () => Navigator.pushNamed(
+        context,
+        '/notifications',
+      ),
+    );
+  },
+),
         ),
       ),
     ],
