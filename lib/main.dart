@@ -36,7 +36,6 @@ import 'theme_controller.dart';
 import 'services/auth_gate.dart';
 import 'services/user_controller.dart';
 import 'services/location_service.dart';
-import 'services/notification_controller.dart';
 
 //providers
 import 'package:provider/provider.dart';
@@ -44,6 +43,7 @@ import 'providers/schedule_provider.dart';
 import 'providers/user_provider.dart';
 import 'providers/room_provider.dart';
 import 'providers/event_provider.dart';
+import 'providers/notification_provider.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
