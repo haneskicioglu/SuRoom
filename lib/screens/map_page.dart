@@ -87,6 +87,7 @@ class MapPage extends StatelessWidget {
                                 MapButton(left: imgW * 0.18, top: imgH * 0.60, width: imgW * 0.14, height: imgH * 0.29, onPressed: () {Navigator.pushNamed(context, '/building_map', arguments: {'building': 'SL'});}),
                                 MapButton(left: imgW * 0.58, top: imgH * 0.30, width: imgW * 0.24, height: imgH * 0.27, onPressed: () {Navigator.pushNamed(context, '/building_map', arguments: {'building': 'FENS'});}),
                                 MapButton(left: imgW * 0.58, top: imgH * 0.61, width: imgW * 0.22, height: imgH * 0.27, onPressed: () {Navigator.pushNamed(context, '/building_map', arguments: {'building': 'FASS'});}),
+                                MapButton(left: imgW * 0.82, top: imgH * 0.68, width: imgW * 0.10, height: imgH * 0.2, onPressed: () {Navigator.pushNamed(context, '/building_map', arguments: {'building': 'SUSAM'});}),
                               ],
                             );
                           },
