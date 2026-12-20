@@ -7,6 +7,7 @@ import '../theme_controller.dart';
 import '../models/campus_event.dart';
 import '../models/room.dart';
 import '../providers/user_provider.dart';
+import '../providers/notification_provider.dart';
 import '../services/event_service.dart';
 import 'bottom_navigation.dart';
 import 'search_room_page.dart';
