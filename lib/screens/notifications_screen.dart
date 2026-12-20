@@ -460,7 +460,5 @@ class NotificationsScreen extends StatelessWidget {
     );
   }
 }
-      ),
-    );
-  }
-}
+
+
