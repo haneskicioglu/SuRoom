@@ -126,3 +126,4 @@ app.*.symbols
 # Firebase agent related
 .agents/
 skills-lock.json
+.idea/
