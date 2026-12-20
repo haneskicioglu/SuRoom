@@ -14,6 +14,7 @@ const config = JSON.parse(fs.readFileSync("./config.json", "utf-8"));
 const crypto = require('crypto');
 const database = require('./database');
 var admin = require("firebase-admin");
+const { getAppCheck } = require('firebase-admin/app-check');
 admin.initializeApp({ credential: admin.credential.cert(config.firebase) });
 
 const uploadEndpoints = [];
@@ -31,13 +32,63 @@ function execute(command, options = {}) {
     currentVersion = (await execute("git rev-parse origin/main", { cwd: path.resolve(__dirname, "../") })).stdout.trim();
 })();
 function formatTime(date) {
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Europe/Istanbul",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23"
-  }).format(date);
+    return new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Europe/Istanbul",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hourCycle: "h23"
+    }).format(date);
+}
+function isInside(x, y, poly) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const [xi, yi] = poly[i];
+        const [xj, yj] = poly[j];
+        const hit = (yi > y) !== (yj > y) &&
+            x < ((xj - xi) * (y - yi)) / (yj - yi) + xi;
+        if (hit) inside = !inside;
+    }
+    return inside;
+}
+function distMeters(a, b) {
+    const dLat = (b[0] - a[0]) * 111320;
+    const dLon = (b[1] - a[1]) * 111320 * Math.cos(((a[0] + b[0]) / 2) * Math.PI / 180);
+    return Math.hypot(dLat, dLon);
+}
+function distToPolygonMeters(lat, lon, poly) {
+    if (isInside(lat, lon, poly)) return 0;
+    const cosLat = Math.cos(lat * Math.PI / 180);
+    let min = Infinity;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const ax = (poly[j][1] - lon) * 111320 * cosLat;
+        const ay = (poly[j][0] - lat) * 111320;
+        const bx = (poly[i][1] - lon) * 111320 * cosLat;
+        const by = (poly[i][0] - lat) * 111320;
+        const d = distToWall(0, 0, ax, ay, bx, by);
+        if (d < min) min = d;
+    }
+    return min;
+}
+function distToWall(px, py, ax, ay, bx, by) {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const lenSq = dx * dx + dy * dy;
+    let t = lenSq === 0 ? 0 : ((px - ax) * dx + (py - ay) * dy) / lenSq;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+function distToRoomMeters(latitude, longitude, roomCorners, widthM, heightM) {
+    const [tl, tr, bl, br] = roomCorners;
+    const roomWidth = distMeters(tl, tr);
+    const roomHeight = distMeters(tl, bl);
+    const scaleX = roomWidth / widthM;
+    const scaleY = roomHeight / heightM;
+    const px = (longitude - tl[1]) * 111320 * Math.cos(((tl[0] + tr[0]) / 2) * Math.PI / 180) / scaleX;
+    const py = (latitude - tl[0]) * 111320 / scaleY;
+    const ax = 0, ay = 0;
+    const bx = distMeters(tl, tr) / scaleX, by = 0;
+    return distToWall(px, py, ax, ay, bx, by);
 }
 const server = http.createServer(async function (req, res) {
     try {
@@ -105,6 +156,17 @@ const server = http.createServer(async function (req, res) {
             res.headersSent = true;
             headers["Content-Type"] = "application/json; charset=utf-8";
             res.writeHead(statusCode, headers);
+        }
+        async function verifyAppCheck(req) {
+            const token = req.headers['x-firebase-appcheck'];
+            if (!token) return false;
+
+            try {
+                await getAppCheck().verifyToken(token);
+                return true;
+            } catch {
+                return false;
+            }
         }
         if (directory[0] === "githubcommited") {
             if (!config.github || !config.github.webhookSecret) returnResponse(500, {}, { e: "GitHub webhook secret not configured. Please set the webhookSecret in config.json." });
@@ -350,9 +412,9 @@ const server = http.createServer(async function (req, res) {
                     }
                     else if (error.code === 'auth/internal-error') {
                         if (error.message && error.message.includes("PASSWORD_DOES_NOT_MEET_REQUIREMENTS")) {
-                            return returnResponse(400, {}, {e: `Your password is missing these requirements:\n${error.message.match(/Missing password requirements:\s*\[([^\]]+)\]/i)[1].split(/,\s*/).map(requirement => requirement.trim()).filter(Boolean).map(r => `· ${r}`).join("\n")}`});
+                            return returnResponse(400, {}, { e: `Your password is missing these requirements:\n${error.message.match(/Missing password requirements:\s*\[([^\]]+)\]/i)[1].split(/,\s*/).map(requirement => requirement.trim()).filter(Boolean).map(r => `· ${r}`).join("\n")}` });
                         }
-                        return returnResponse(500, {}, { e: "Internal error: "+ error.message });
+                        return returnResponse(500, {}, { e: "Internal error: " + error.message });
                     }
                     else {
                         console.error("Error creating new user:", error);
@@ -416,6 +478,66 @@ const server = http.createServer(async function (req, res) {
                 }
                 else return returnResponse(405, {}, { e: "Method not allowed" });
 
+            }
+            else if (directory[0] === "whereami") {
+                console.log("/whereami requested")
+                const CAMPUS_BOUNDARY = [
+                    [40.894062, 29.371622],
+                    [40.888770, 29.375150],
+                    [40.888322, 29.379190],
+                    [40.888352, 29.381173],
+                    [40.893631, 29.386170],
+                    [40.898980, 29.380924],
+                    [40.895656, 29.374215],
+                ];
+                if (req.method !== "POST") return returnResponse(405, {}, { e: "Method not allowed" });
+                if (!body.exists || !body.json) return returnResponse(400, {}, { e: "Invalid request body" });
+                if (body.data.latitude === undefined || body.data.longitude === undefined || body.data.accuracy === undefined || body.data.altitude === undefined) return returnResponse(400, {}, { e: "Missing latitude or longitude" });
+                if (typeof body.data.latitude !== "number" || typeof body.data.longitude !== "number" || body.data.latitude < -90 || body.data.latitude > 90 || body.data.longitude < -180 || body.data.longitude > 180) return returnResponse(400, {}, { e: "Invalid latitude or longitude" });
+                if (typeof body.data.accuracy !== "number" || body.data.accuracy < 0) return returnResponse(400, {}, { e: "Invalid accuracy" });
+                if (typeof body.data.altitude !== "number") return returnResponse(400, {}, { e: "Invalid altitude" });
+                const appCheckValid = await verifyAppCheck(req);
+                if (!appCheckValid) {
+                    console.log("App Check verification failed for /whereami request");
+                    return returnResponse(403, {}, { e: "App security check failed" });
+                }
+                const userRecord = user ? await database.getUser(user.email) : null;
+                const userClaim = userRecord?.claim ?? null;
+                const now = new Date();
+                let activeClaim = null;
+                if (userClaim) {
+                    const expiresAt = userClaim.until ? new Date(userClaim.until) : new Date(thisDate + "T23:59:59+03:00");
+                    activeClaim = {
+                        building: userClaim.building,
+                        room: userClaim.room,
+                        expiresAt: expiresAt.toISOString(),
+                        lastConfirmed: userClaim.lastConfirmed ? new Date(userClaim.lastConfirmed).toISOString() : null,
+                    };
+                }
+                const isInsideCampus = isInside(body.data.latitude, body.data.longitude, CAMPUS_BOUNDARY);
+                if (!isInsideCampus) return returnResponse(200, {}, { e: "You are outside the campus boundary", inCampus: false, claim: activeClaim, possibleBuildings: [], possibleRooms: [] });
+                const { latitude: lat, longitude: lon, accuracy } = body.data;
+                const bufferMeters = Math.min(Math.max(accuracy || 10, 15), 30);
+                const buildings = await database.getBuildings();
+                const possibleBuildings = [];
+                const possibleRooms = [];
+                for (const building of buildings) {
+                    const c = building.location?.corners;
+                    if (!c || c.length !== 4) continue;
+                    const poly = [c[0], c[1], c[3], c[2]];
+                    if (distToPolygonMeters(lat, lon, poly) <= bufferMeters) possibleBuildings.push(building);
+                }
+                if (possibleBuildings.length === 0) {
+                    return returnResponse(200, {}, { e: "You are inside the campus boundary but not inside any building", inCampus: true, claim: activeClaim, possibleBuildings: possibleBuildings, possibleRooms: possibleRooms });
+                }
+                const roomsOfPossibleBuildings = await database.getRoomsOfBuildings(possibleBuildings.map(b => b.building));
+                for (const room of roomsOfPossibleBuildings) {
+                    if (!room.corners?.length) continue;
+                    if (distToPolygonMeters(lat, lon, room.corners) <= bufferMeters) {
+                        possibleRooms.push(room);
+                    }
+                }
+                return returnResponse(200, {}, { e: "You might be inside these locations: "+ possibleRooms.map(r => r.building + " " + r.room).join(", "), inCampus: true, claim: activeClaim, possibleBuildings: possibleBuildings.map(r => r.building), possibleRooms: possibleRooms.map(r => r.building + " " + r.room) });
             }
             else {
                 return returnResponse(404, {}, { e: "Endpoint not found" });

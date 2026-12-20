@@ -7,6 +7,7 @@ import '../theme_controller.dart';
 import '../models/campus_event.dart';
 import '../models/room.dart';
 import '../providers/user_provider.dart';
+import '../providers/notification_provider.dart';
 import '../services/event_service.dart';
 import 'bottom_navigation.dart';
 import 'search_room_page.dart';
@@ -321,10 +322,35 @@ PreferredSizeWidget _buildAppBar(
               ),
             ],
           ),
-          child: IconButton(
-            icon: Icon(Icons.notifications_none, color: _bellIcon),
-            onPressed: () => Navigator.pushNamed(context, '/notifications'),
-          ),
+         child: Selector<NotificationProvider, int>(
+  selector: (_, provider) => provider.unreadCount,
+
+  builder: (context, unreadCount, child) {
+    return IconButton(
+      icon: Badge(
+        isLabelVisible: unreadCount > 0,
+        backgroundColor: Colors.red,
+        textColor: Colors.white,
+
+        label: Text(
+          unreadCount > 99
+              ? '99+'
+              : unreadCount.toString(),
+        ),
+
+        child: Icon(
+          Icons.notifications_none,
+          color: _bellIcon,
+        ),
+      ),
+
+      onPressed: () => Navigator.pushNamed(
+        context,
+        '/notifications',
+      ),
+    );
+  },
+),
         ),
       ),
     ],

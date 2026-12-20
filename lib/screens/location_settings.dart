@@ -1,18 +1,15 @@
-import 'dart:convert';
-
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
+import 'package:provider/provider.dart';
 
 import '../app_colors.dart';
 import '../theme_controller.dart';
-
-const String _api = 'https://suroom.youcantdrop.com/api';
+import '../providers/location_provider.dart';
+import '../providers/user_provider.dart';
+import '../services/user_controller.dart';
 
 class LocationScreen extends StatefulWidget {
   const LocationScreen({super.key});
-
   @override
   State<LocationScreen> createState() => _LocationScreenState();
 }
@@ -30,19 +27,13 @@ class _LocationScreenState extends State<LocationScreen> {
   final Map<String, bool> _settings = Map.of(_defaults);
   bool _loading = true;
   String? _error;
+  bool _testing = false;
+  String _testingText = '';
 
   @override
   void initState() {
     super.initState();
     _load();
-  }
-
-  String _errorOf(http.Response res) {
-    try {
-      final m = (jsonDecode(res.body)['e'] ?? '').toString();
-      if (m.isNotEmpty) return m;
-    } catch (_) {}
-    return 'Error: ${res.statusCode}';
   }
 
   void _message(String text) {
@@ -55,19 +46,16 @@ class _LocationScreenState extends State<LocationScreen> {
     setState(() {
       _loading = true;
       _error = null;
+      _testing = false;
+      _testingText = '';
     });
     try {
-      final token = await FirebaseAuth.instance.currentUser?.getIdToken();
-      if (token == null) throw Exception('You are not signed in');
-      final res = await http.get(
-        Uri.parse('$_api/me'),
-        headers: {'Authorization': token},
-      );
-      print('LOCATION GET: status=${res.statusCode}');
-      if (res.statusCode != 200) throw Exception(_errorOf(res));
-
-      final data = jsonDecode(res.body) as Map<String, dynamic>;
-      final saved = data['settings'];
+      final userProvider = context.read<UserProvider>();
+      await userProvider.refresh();
+      if (userProvider.error != null) {
+        throw Exception(userProvider.error);
+      }
+      final saved = userProvider.settings;
       if (!mounted) return;
       setState(() {
         if (saved is Map) {
@@ -90,32 +78,44 @@ class _LocationScreenState extends State<LocationScreen> {
     final old = _settings[key]!;
     setState(() => _settings[key] = value);
     try {
-      final token = await FirebaseAuth.instance.currentUser?.getIdToken();
-      if (token == null) throw Exception('You are not signed in');
-      final res = await http.patch(
-        Uri.parse('$_api/me'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': token,
-        },
-        body: jsonEncode({
-          'settings': {key: value},
-        }),
+      final error = await context.read<UserProvider>().updateSetting(
+        key,
+        value,
       );
-      print('LOCATION PATCH: status=${res.statusCode} body=${res.body}');
-      if (res.statusCode != 200) throw Exception(_errorOf(res));
+      if (error != null) throw Exception(error);
     } catch (e) {
       if (!mounted) return;
       setState(() => _settings[key] = old);
       _message('Could not save: $e');
     }
   }
-
-  void _debugTest() {
-    String onOff(String k) => _settings[k]! ? 'ON' : 'OFF';
-    _message('Maps: ${onOff('useLocationOnMaps')} · '
-        'Elevation: ${onOff('detectElevationChanges')} · '
-        'Claim: ${onOff('useLocationWhileClaimed')}');
+  
+  Future<void> _debugTest() async {
+    try {
+      setState(() {
+        _testing = true;
+        _testingText = 'Gathering location...';
+      });
+      final position = await context.read<LocationProvider>().getCurrentPosition();
+      setState(() {
+        _testingText = 'Querying server...';
+      });
+      final whereami = await UserController.whereAmI(position);
+      setState(() {
+        _testing = false;
+        _testingText = '';
+      });
+      if (!mounted) return;
+      final response = whereami.entries.map((e) => '${e.key}: ${e.value}').join('\n');
+      _message(response);
+    } catch (e) {
+      setState(() {
+        _testing = false;
+        _testingText = '';
+      });
+      if (!mounted) return;
+      _message('Could not get location: $e');
+    }
   }
 
   Widget _card(List<Widget> children) => Container(
@@ -134,13 +134,18 @@ class _LocationScreenState extends State<LocationScreen> {
     value: _settings[key]!,
     onChanged: (v) => _update(key, v),
     activeTrackColor: AppColors.teal,
-    title: Text(title,
-        style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            color: AppColors.dark)),
-    subtitle: Text(subtitle,
-        style: TextStyle(fontSize: 13, color: AppColors.grey)),
+    title: Text(
+      title,
+      style: TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.w600,
+        color: AppColors.dark,
+      ),
+    ),
+    subtitle: Text(
+      subtitle,
+      style: TextStyle(fontSize: 13, color: AppColors.grey),
+    ),
   );
 
   Widget _note(String text) => Padding(
@@ -151,8 +156,10 @@ class _LocationScreenState extends State<LocationScreen> {
         Icon(Icons.info_outline, size: 18, color: AppColors.teal),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(text,
-              style: TextStyle(fontSize: 12, color: AppColors.grey)),
+          child: Text(
+            text,
+            style: TextStyle(fontSize: 12, color: AppColors.grey),
+          ),
         ),
       ],
     ),
@@ -172,75 +179,88 @@ class _LocationScreenState extends State<LocationScreen> {
           statusBarBrightness: _d ? Brightness.dark : Brightness.light,
         ),
         leading: IconButton(
-          icon:
-          Icon(Icons.arrow_back_ios_new, color: AppColors.dark, size: 22),
+          icon: Icon(Icons.arrow_back_ios_new, color: AppColors.dark, size: 22),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text('Location',
-            style: TextStyle(
-                fontSize: 30,
-                fontWeight: FontWeight.w700,
-                color: AppColors.dark)),
+        title: Text(
+          'Location',
+          style: TextStyle(
+            fontSize: 30,
+            fontWeight: FontWeight.w700,
+            color: AppColors.dark,
+          ),
+        ),
       ),
       body: _loading
           ? Center(child: CircularProgressIndicator(color: AppColors.teal))
           : _error != null
           ? Center(
-        child: Padding(
-          padding: const EdgeInsets.all(30),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(_error!,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.grey)),
-              TextButton(
-                onPressed: _load,
-                child: Text('Try again',
-                    style: TextStyle(color: AppColors.teal)),
+              child: Padding(
+                padding: const EdgeInsets.all(30),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _error!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppColors.grey),
+                    ),
+                    TextButton(
+                      onPressed: _load,
+                      child: Text(
+                        'Try again',
+                        style: TextStyle(color: AppColors.teal),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ],
-          ),
-        ),
-      )
+            )
           : ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        children: [
-          _card([
-            _switch('useLocationOnMaps', 'Use location on maps',
-                'Show where you are on the campus map.'),
-            _switch(
-                'detectElevationChanges',
-                'Detect elevation changes',
-                'Detect when you move to another floor.'),
-            _note(
-                'Elevation is calculated from GPS, so a change in '
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              children: [
+                _card([
+                  _switch(
+                    'useLocationOnMaps',
+                    'Use location on maps',
+                    'Show where you are on the campus map.',
+                  ),
+                  _switch(
+                    'detectElevationChanges',
+                    'Detect elevation changes',
+                    'Detect when you move to another floor.',
+                  ),
+                  _note(
+                    'Elevation is calculated from GPS, so a change in '
                     'elevation shows that you went up or down a floor. '
                     'GPS elevation is less accurate than latitude and '
                     'longitude, so the floor shown on screen may change '
-                    'unexpectedly. Turn this off to prevent that.'),
-            _switch(
-                'useLocationWhileClaimed',
-                'Use location while I have a claim',
-                'Confirm that you are still in the room you claimed.'),
-          ]),
-          const SizedBox(height: 16),
-          OutlinedButton.icon(
-            onPressed: _debugTest,
-            icon: Icon(Icons.bug_report_outlined,
-                color: AppColors.teal),
-            label: Text('Test location settings (debug)',
-                style: TextStyle(color: AppColors.teal)),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
-              side: BorderSide(color: AppColors.teal),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
+                    'unexpectedly. Turn this off to prevent that.',
+                  ),
+                  _switch(
+                    'useLocationWhileClaimed',
+                    'Use location while I have a claim',
+                    'Allow background location to confirm your active room claim.',
+                  ),
+                ]),
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  onPressed: _testing ? null : _debugTest,
+                  icon: Icon(Icons.bug_report_outlined, color: AppColors.teal),
+                  label: Text(
+                    _testing ? _testingText : 'Request location information (debug)',
+                    style: TextStyle(color: AppColors.teal),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                    side: BorderSide(color: AppColors.teal),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
     );
   }
 }

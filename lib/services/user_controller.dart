@@ -1,7 +1,9 @@
 import 'dart:convert';
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:flutter/foundation.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 
 import '../models/user.dart';
@@ -68,6 +70,46 @@ class UserController {
     current.value = profile;
     _currentUid = firebaseUser.uid;
     return profile;
+  }
+
+  static Future<Map<String, dynamic>> whereAmI(Position location) async {
+    final firebaseUser = FirebaseAuth.instance.currentUser;
+    final authToken = await firebaseUser?.getIdToken();
+    if (authToken == null || authToken.isEmpty) {
+      throw StateError('Firebase did not provide an ID token.');
+    }
+    final appCheckToken = await FirebaseAppCheck.instance.getToken();
+    if (appCheckToken == null || appCheckToken.isEmpty) {
+      throw StateError('Firebase App Check did not provide a token.');
+    }
+    final headers = <String, String>{
+      'Content-Type': 'application/json',
+      'X-Firebase-AppCheck': appCheckToken,
+      if (authToken != null && authToken.isNotEmpty) 'Authorization': authToken,
+    };
+    final response = await http
+        .post(
+          Uri.parse('$_host/whereami'),
+          headers: headers,
+          body: jsonEncode({
+            'latitude': location.latitude,
+            'longitude': location.longitude,
+            'accuracy': location.accuracy,
+            'altitude': location.altitude,
+          }),
+        )
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode != 200) {
+      throw Exception(
+        'Location update failed: ${response.statusCode}\n${response.body}',
+      );
+    }
+
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! Map) {
+      throw const FormatException('Location response must be a JSON object.');
+    }
+    return Map<String, dynamic>.from(decoded);
   }
 
   static void clear() {

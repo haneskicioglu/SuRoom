@@ -773,6 +773,38 @@ async function searchRooms(building, capacity) {
   });
 }
 module.exports.searchRooms = searchRooms;
+async function getRoomsOfBuildings(buildings) {
+  try {
+    const placeholders = buildings.map(() => '?').join(',');
+    const [rows] = await pool.promise().execute(`SELECT r.building, r.code, r.location, b.location AS building_location FROM room AS r, building AS b WHERE r.building = b.building AND r.building IN (${placeholders})`, buildings);
+    return rows.map(r => {
+      if (r.location && r.building_location) {
+        r.location = JSON.parse(r.location);
+        r.building_location = JSON.parse(r.building_location);
+        r.floors = r.location.floors;
+        r.levels = r.location.floors.map(f => f + r.building_location.level);
+        const [tl, tr, bl, br] = r.building_location.corners;
+        r.corners = r.location.uv.map(([u, v]) => {
+          const topLat = tl[0] + u * (tr[0] - tl[0]);
+          const botLat = bl[0] + u * (br[0] - bl[0]);
+          const lat = topLat + v * (botLat - topLat);
+          const topLon = tl[1] + u * (tr[1] - tl[1]);
+          const botLon = bl[1] + u * (br[1] - bl[1]);
+          const lon = topLon + v * (botLon - topLon);
+          return [lat, lon];
+        });
+      }
+      delete r.location;
+      delete r.building_location;
+      return r;
+    });
+  }
+  catch (error) {
+    console.error("DATABASE > Error fetching rooms of buildings:", error);
+    throw error;
+  }
+}
+module.exports.getRoomsOfBuildings = getRoomsOfBuildings;
 async function getRoom(building, code) {
   try {
     const [rows] = await pool.promise().execute('SELECT r.*, b.location AS building_location FROM room AS r, building AS b WHERE r.building = b.building AND r.building = ? AND r.code = ?', [building, code]);

@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+
 import '../app_colors.dart';
 import '../theme_controller.dart';
 import '../services/room_service.dart';
+import '../providers/location_provider.dart';
 import '../models/room.dart';
-import 'dart:async';
+
 import 'dart:io';
 import 'dart:convert';
+
 import 'package:geolocator/geolocator.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 bool get _d => ThemeController.isDark.value;
 
@@ -25,9 +28,7 @@ class VerticalImagePager extends StatelessWidget {
       scrollDirection: Axis.vertical,
       itemCount: imagePaths.length,
       itemBuilder: (context, index) {
-        return Center(
-          child: Image.asset(imagePaths[index]),
-        );
+        return Center(child: Image.asset(imagePaths[index]));
       },
     );
   }
@@ -39,6 +40,7 @@ class BuildingMap extends StatefulWidget {
   @override
   State<BuildingMap> createState() => _BuildingMapState();
 }
+
 class _BuildingMapState extends State<BuildingMap> {
   final _viewer = TransformationController();
   double _zoom = 1.0;
@@ -53,48 +55,31 @@ class _BuildingMapState extends State<BuildingMap> {
   double? _userLon;
   double? _userAccuracy;
   double _buildingWidthMeters = 70.0;
-  StreamSubscription<Position>? _locationSub;
+  late final LocationProvider _locationProvider;
+  late final Object _locationRequest;
 
   @override
   void initState() {
     super.initState();
-    _startLocation();
+    _locationProvider = context.read<LocationProvider>();
+    _locationProvider.addListener(_onLocationChanged);
+    _locationRequest = _locationProvider.acquireForegroundTracking();
   }
 
-  Future<void> _startLocation() async {
-  final status = await Permission.locationWhenInUse.request();
-  if (!status.isGranted) return;
-
-  // Show a dot right away instead of waiting for the first fresh reading
-  final last = await Geolocator.getLastKnownPosition();
-  if (last != null && mounted) {
-    setState(() {
-      _userLat = last.latitude;
-      _userLon = last.longitude;
-      _userAccuracy = last.accuracy;
-    });
-  }
-
-  final LocationSettings settings = Platform.isAndroid
-      ? AndroidSettings(
-          accuracy: LocationAccuracy.bestForNavigation,
-          distanceFilter: 0,
-          intervalDuration: const Duration(milliseconds: 500),
-        )
-      : Platform.isIOS
-          ? AppleSettings(
-              accuracy: LocationAccuracy.bestForNavigation,
-              distanceFilter: 0,
-            )
-          : const LocationSettings(
-              accuracy: LocationAccuracy.bestForNavigation,
-              distanceFilter: 0,
-            );
-
-  _locationSub = Geolocator.getPositionStream(locationSettings: settings).listen((pos) {
+  void _onLocationChanged() {
+    final pos = _locationProvider.position;
     if (!mounted) return;
 
-    // Ignore shaky readings (> 25m): keep the dot still, just expand the ring
+    if (pos == null) {
+      setState(() {
+        _userLat = null;
+        _userLon = null;
+        _userAccuracy = null;
+      });
+      return;
+    }
+
+    // Ignore shaky readings (> 25m): keep the dot still, just expand the ring.
     if (pos.accuracy > 25 && _userLat != null) {
       setState(() => _userAccuracy = pos.accuracy);
       return;
@@ -106,32 +91,35 @@ class _BuildingMapState extends State<BuildingMap> {
         _userLon = pos.longitude;
         _userAccuracy = pos.accuracy;
       } else {
-        // Trust sharp readings more, fuzzy readings less
         final weight = pos.accuracy <= 10 ? 0.5 : 0.25;
         _userLat = _userLat! * (1 - weight) + pos.latitude * weight;
         _userLon = _userLon! * (1 - weight) + pos.longitude * weight;
-        _userAccuracy = (_userAccuracy ?? pos.accuracy) * 0.7 + pos.accuracy * 0.3;
+        _userAccuracy =
+            (_userAccuracy ?? pos.accuracy) * 0.7 + pos.accuracy * 0.3;
       }
     });
-  });
-}
+  }
 
   @override
   void dispose() {
-    _locationSub?.cancel();
+    _locationProvider.removeListener(_onLocationChanged);
+    _locationProvider.releaseForegroundTracking(_locationRequest);
     _viewer.dispose();
     super.dispose();
   }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_loaded) return;
     _loaded = true;
-    final args = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
+    final args =
+        ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
     _building = args?['building'] ?? 'Unknown';
     _loadBuilding();
     _loadRooms();
   }
+
   Future<void> _loadBuilding() async {
     final client = HttpClient();
     try {
@@ -143,17 +131,33 @@ class _BuildingMapState extends State<BuildingMap> {
 
       final body = await res.transform(utf8.decoder).join();
       final list = jsonDecode(body) as List;
-      final match = list.cast<Map<String, dynamic>>().where((b) => b['building'] == _building).firstOrNull;
+      final match = list
+          .cast<Map<String, dynamic>>()
+          .where((b) => b['building'] == _building)
+          .firstOrNull;
       if (match == null || !mounted) return;
       final loc = match['location'] as Map<String, dynamic>?;
-      final corners = (loc?['corners'] as List?)?.map((c) => [(c[0] as num).toDouble(), (c[1] as num).toDouble()]).toList() ?? [];
-      final floors = (loc?['existingFloors'] as List?)?.map((f) => (f as num).toInt()).toList() ?? [];
+      final corners =
+          (loc?['corners'] as List?)
+              ?.map((c) => [(c[0] as num).toDouble(), (c[1] as num).toDouble()])
+              .toList() ??
+          [];
+      final floors =
+          (loc?['existingFloors'] as List?)
+              ?.map((f) => (f as num).toInt())
+              .toList() ??
+          [];
 
       setState(() {
         if (corners.length == 4) {
           _buildingCorners = corners;
           final tl = corners[0], tr = corners[1];
-          _buildingWidthMeters = Geolocator.distanceBetween(tl[0], tl[1], tr[0], tr[1]);
+          _buildingWidthMeters = Geolocator.distanceBetween(
+            tl[0],
+            tl[1],
+            tr[0],
+            tr[1],
+          );
         }
         _apiFloors = floors;
         final allFloors = _availableFloors;
@@ -167,6 +171,7 @@ class _BuildingMapState extends State<BuildingMap> {
       client.close();
     }
   }
+
   Future<void> _loadRooms() async {
     final all = await RoomService.fetchRooms();
     final filtered = all
@@ -180,7 +185,12 @@ class _BuildingMapState extends State<BuildingMap> {
       if (_buildingCorners.isEmpty && withCorners.isNotEmpty) {
         _buildingCorners = withCorners.first.buildingCorners ?? [];
         final tl = _buildingCorners[0], tr = _buildingCorners[1];
-        _buildingWidthMeters = Geolocator.distanceBetween(tl[0], tl[1], tr[0], tr[1]);
+        _buildingWidthMeters = Geolocator.distanceBetween(
+          tl[0],
+          tl[1],
+          tr[0],
+          tr[1],
+        );
       }
       final floors = _availableFloors;
       if (floors.isNotEmpty && !floors.contains(_floor)) {
@@ -189,7 +199,9 @@ class _BuildingMapState extends State<BuildingMap> {
     });
   }
 
-  List<int> get _availableFloors => {..._apiFloors,..._rooms.expand((r) => r.floors ?? <int>[]),}.toList()..sort();
+  List<int> get _availableFloors =>
+      {..._apiFloors, ..._rooms.expand((r) => r.floors ?? <int>[])}.toList()
+        ..sort();
 
   String _floorLabel(int f) => f == 0 ? 'G' : (f == -1 ? 'L' : '$f');
 
@@ -204,7 +216,8 @@ class _BuildingMapState extends State<BuildingMap> {
   }
 
   ({double u, double v})? _userUV() {
-    if (_userLat == null || _userLon == null || _buildingCorners.length < 4) return null;
+    if (_userLat == null || _userLon == null || _buildingCorners.length < 4)
+      return null;
     final tl = _buildingCorners[0], tr = _buildingCorners[1];
     final bl = _buildingCorners[2], br = _buildingCorners[3];
 
@@ -227,18 +240,25 @@ class _BuildingMapState extends State<BuildingMap> {
   }
 
   void _onRoomTap(Room room) {
-    Navigator.pushNamed(
-      context,
-      '/room_details',
-      arguments: {'room': room},
-    );
+    Navigator.pushNamed(context, '/room_details', arguments: {'room': room});
   }
 
   @override
   Widget build(BuildContext context) {
-    final floorRooms = _rooms.where((r) => r.floors?.contains(_floor) ?? false).toList();
+    final floorRooms = _rooms
+        .where((r) => r.floors?.contains(_floor) ?? false)
+        .toList();
     final dot = _userUV();
-    final showDot = dot != null && dot.u >= 0 && dot.u <= 1 && dot.v >= 0 && dot.v <= 1;
+    final margin = ((_userAccuracy ?? 10) / _buildingWidthMeters).clamp(
+      0.15,
+      0.5,
+    );
+    final showDot =
+        dot != null &&
+        dot.u >= -margin &&
+        dot.u <= 1 + margin &&
+        dot.v >= -margin &&
+        dot.v <= 1 + margin;
 
     return Scaffold(
       appBar: AppBar(
@@ -252,7 +272,11 @@ class _BuildingMapState extends State<BuildingMap> {
         ),
         title: Text(
           '$_building Map',
-          style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700, color: AppColors.dark),
+          style: TextStyle(
+            fontSize: 30,
+            fontWeight: FontWeight.w700,
+            color: AppColors.dark,
+          ),
         ),
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios_new, color: AppColors.dark, size: 22),
@@ -271,10 +295,12 @@ class _BuildingMapState extends State<BuildingMap> {
               },
               child: Center(
                 child: Stack(
+                  clipBehavior: Clip.none,
                   children: [
                     Image.asset(
                       'assets/images/$_building${_floorFile(_floor)}.png',
-                      errorBuilder: (_, __, ___) => const Text('Map not available'),
+                      errorBuilder: (_, __, ___) =>
+                          const Text('Map not available'),
                     ),
                     Positioned.fill(
                       child: LayoutBuilder(
@@ -284,7 +310,12 @@ class _BuildingMapState extends State<BuildingMap> {
                             onTapUp: (details) {
                               for (final room in floorRooms) {
                                 final uv = room.uv;
-                                if (uv != null && uv.isNotEmpty && _roomPath(uv, size).contains(details.localPosition)) {
+                                if (uv != null &&
+                                    uv.isNotEmpty &&
+                                    _roomPath(
+                                      uv,
+                                      size,
+                                    ).contains(details.localPosition)) {
                                   _onRoomTap(room);
                                   break;
                                 }
@@ -387,6 +418,7 @@ class _RoomsPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _RoomsPainter old) => old.rooms != rooms;
 }
+
 class _UserDotPainter extends CustomPainter {
   final double u, v, accuracy, buildingWidthMeters, zoom;
 
