@@ -4,8 +4,8 @@ import 'package:provider/provider.dart';
 
 import '../app_colors.dart';
 import '../theme_controller.dart';
-import '../services/room_service.dart';
 import '../providers/location_provider.dart';
+import '../providers/room_provider.dart';
 import '../models/room.dart';
 
 import 'dart:io';
@@ -57,6 +57,7 @@ class _BuildingMapState extends State<BuildingMap> {
   double _buildingWidthMeters = 70.0;
   late final LocationProvider _locationProvider;
   late final Object _locationRequest;
+  late final RoomProvider _roomProvider;
 
   @override
   void initState() {
@@ -64,6 +65,13 @@ class _BuildingMapState extends State<BuildingMap> {
     _locationProvider = context.read<LocationProvider>();
     _locationProvider.addListener(_onLocationChanged);
     _locationRequest = _locationProvider.acquireForegroundTracking();
+    _roomProvider = context.read<RoomProvider>();
+    _roomProvider.addListener(_onRoomsChanged);
+  }
+
+  void _onRoomsChanged() {
+    if (!mounted || !_roomProvider.loaded || _roomProvider.loading) return;
+    _applyRooms(_roomProvider.rooms);
   }
 
   void _onLocationChanged() {
@@ -104,6 +112,7 @@ class _BuildingMapState extends State<BuildingMap> {
   void dispose() {
     _locationProvider.removeListener(_onLocationChanged);
     _locationProvider.releaseForegroundTracking(_locationRequest);
+    _roomProvider.removeListener(_onRoomsChanged);
     _viewer.dispose();
     super.dispose();
   }
@@ -173,13 +182,19 @@ class _BuildingMapState extends State<BuildingMap> {
   }
 
   Future<void> _loadRooms() async {
-    final all = await RoomService.fetchRooms();
+    if (!_roomProvider.loaded || _roomProvider.loading) {
+      await _roomProvider.load();
+      return;
+    }
+    _applyRooms(_roomProvider.rooms);
+  }
+
+  void _applyRooms(List<Room> all) {
     final filtered = all
         .where((r) => r.building == _building && (r.uv?.isNotEmpty ?? false))
         .toList();
     final withCorners = filtered.where((r) => r.buildingCorners?.length == 4);
 
-    if (!mounted) return;
     setState(() {
       _rooms = filtered;
       if (_buildingCorners.isEmpty && withCorners.isNotEmpty) {

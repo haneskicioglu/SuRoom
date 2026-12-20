@@ -537,7 +537,7 @@ const server = http.createServer(async function (req, res) {
                         possibleRooms.push(room);
                     }
                 }
-                return returnResponse(200, {}, { e: "You might be inside these locations: "+ possibleRooms.map(r => r.building + " " + r.room).join(", "), inCampus: true, claim: activeClaim, possibleBuildings: possibleBuildings.map(r => r.building), possibleRooms: possibleRooms.map(r => r.building + " " + r.room) });
+                return returnResponse(200, {}, { e: "You might be inside these locations: "+ possibleRooms.map(r => r.building + " " + r.code).join(", "), inCampus: true, claim: activeClaim, possibleBuildings: possibleBuildings.map(r => r.building), possibleRooms: possibleRooms.map(r => r.building + " " + r.code) });
             }
             else {
                 return returnResponse(404, {}, { e: "Endpoint not found" });
