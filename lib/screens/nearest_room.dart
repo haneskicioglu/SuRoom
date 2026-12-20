@@ -12,6 +12,8 @@ import '../providers/room_provider.dart';
 import '../providers/schedule_provider.dart';
 
 import 'room_details.dart';
+import '../providers/location_provider.dart';
+import 'package:geolocator/geolocator.dart';
 
 class FindRoomPage extends StatefulWidget {
   final VoidCallback? onBack;
@@ -27,6 +29,51 @@ class FindRoomPage extends StatefulWidget {
 }
 
 class _FindRoomPageState extends State<FindRoomPage> {
+  Position? _myPos;
+
+  Future<void> _loadPosition() async {
+    try {
+      final p = await context.read<LocationProvider>().getCurrentPosition();
+      if (mounted && p != null) setState(() => _myPos = p);
+    } catch (e) {
+      debugPrint('LOCATION ERROR $e');
+    }
+  }
+
+  double? _distanceTo(Room r) {
+    final c = r.buildingCorners;
+    if (_myPos == null || c == null || c.isEmpty) return null;
+    final lat = c.map((p) => p[0]).reduce((a, b) => a + b) / c.length;
+    final lng = c.map((p) => p[1]).reduce((a, b) => a + b) / c.length;
+    return Geolocator.distanceBetween(_myPos!.latitude, _myPos!.longitude, lat, lng);
+  }
+
+  String _distanceText(Room room) {
+    final d = _distanceTo(room);
+    if (d == null) return '';
+    return d < 1000 ? ' · ${d.round()} m' : ' · ${(d / 1000).toStringAsFixed(1)} km';
+  }
+
+  /// Önce boş odalar, sonra yakından uzağa (konum yoksa ada göre).
+  List<Room> _sortForDisplay(List<Room> rooms) {
+    final list = [...rooms];
+    list.sort((a, b) {
+      final fa = availabilityOf(a)?.isFree == true ? 0 : 1;
+      final fb = availabilityOf(b)?.isFree == true ? 0 : 1;
+      if (fa != fb) return fa - fb;
+
+      final da = _distanceTo(a);
+      final db = _distanceTo(b);
+      if (da != null && db != null && da != db) {
+        return ascending ? da.compareTo(db) : db.compareTo(da);
+      }
+
+      final n = roomName(a).compareTo(roomName(b));
+      return ascending ? n : -n;
+    });
+    return list;
+  }
+
   static const _seatOptions = [1, 10, 20, 50];
 
   static const _weekdays = [
@@ -87,10 +134,10 @@ class _FindRoomPageState extends State<FindRoomPage> {
   DateTime date = DateTime.now();
 
   TimeOfDay start =
-      const TimeOfDay(hour: 14, minute: 0);
+  const TimeOfDay(hour: 14, minute: 0);
 
   TimeOfDay end =
-      const TimeOfDay(hour: 15, minute: 0);
+  const TimeOfDay(hour: 15, minute: 0);
 
   String building = 'Any building';
 
@@ -110,10 +157,10 @@ class _FindRoomPageState extends State<FindRoomPage> {
   DateTime appliedDate = DateTime.now();
 
   TimeOfDay appliedStart =
-      const TimeOfDay(hour: 14, minute: 0);
+  const TimeOfDay(hour: 14, minute: 0);
 
   TimeOfDay appliedEnd =
-      const TimeOfDay(hour: 15, minute: 0);
+  const TimeOfDay(hour: 15, minute: 0);
 
 
   late final RoomProvider _roomProvider;
@@ -143,6 +190,8 @@ class _FindRoomPageState extends State<FindRoomPage> {
       } else {
         _onRoomsChanged();
       }
+
+      _loadPosition();
     });
   }
 
@@ -185,8 +234,8 @@ class _FindRoomPageState extends State<FindRoomPage> {
     return _roomProvider.rooms
         .where(
           (room) =>
-              !_excludedBuildings.contains(room.building),
-        )
+      !_excludedBuildings.contains(room.building),
+    )
         .toList();
   }
 
@@ -209,9 +258,9 @@ class _FindRoomPageState extends State<FindRoomPage> {
 
 
   Future<void> loadSchedules(
-    List<Room> rooms, {
-    bool forceRefresh = false,
-  }) async {
+      List<Room> rooms, {
+        bool forceRefresh = false,
+      }) async {
     final day = appliedDate;
 
     final currentBatch = ++_batchId;
@@ -335,7 +384,7 @@ class _FindRoomPageState extends State<FindRoomPage> {
 
     result.sort((a, b) {
       final comparison =
-          roomName(a).compareTo(roomName(b));
+      roomName(a).compareTo(roomName(b));
 
       return ascending ? comparison : -comparison;
     });
@@ -415,24 +464,24 @@ class _FindRoomPageState extends State<FindRoomPage> {
 
 
   Widget _pickerTheme(
-    BuildContext context,
-    Widget? child,
-  ) {
+      BuildContext context,
+      Widget? child,
+      ) {
     return Theme(
       data: Theme.of(context).copyWith(
         colorScheme: _d
             ? ColorScheme.dark(
-                primary: AppColors.teal,
-                onPrimary: AppColors.onLime,
-                surface: AppColors.cream,
-                onSurface: AppColors.dark,
-              )
+          primary: AppColors.teal,
+          onPrimary: AppColors.onLime,
+          surface: AppColors.cream,
+          onSurface: AppColors.dark,
+        )
             : ColorScheme.light(
-                primary: AppColors.teal,
-                onPrimary: AppColors.cream,
-                surface: AppColors.cream,
-                onSurface: AppColors.dark,
-              ),
+          primary: AppColors.teal,
+          onPrimary: AppColors.cream,
+          surface: AppColors.cream,
+          onSurface: AppColors.dark,
+        ),
       ),
       child: child!,
     );
@@ -455,8 +504,8 @@ class _FindRoomPageState extends State<FindRoomPage> {
     final initialDate = date.isBefore(today)
         ? today
         : date.isAfter(lastDate)
-            ? lastDate
-            : date;
+        ? lastDate
+        : date;
 
     final picked = await showDatePicker(
       context: context,
@@ -526,7 +575,7 @@ class _FindRoomPageState extends State<FindRoomPage> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment:
-                    CrossAxisAlignment.start,
+                CrossAxisAlignment.start,
 
                 children: [
                   Text(
@@ -546,7 +595,7 @@ class _FindRoomPageState extends State<FindRoomPage> {
 
                     children: facilityOptions.map((facility) {
                       final selected =
-                          facilities.contains(facility);
+                      facilities.contains(facility);
 
                       return FilterChip(
                         avatar: AttributeTags
@@ -619,7 +668,7 @@ class _FindRoomPageState extends State<FindRoomPage> {
 
     context.watch<ScheduleProvider>();
 
-    final rooms = filteredRooms;
+    final rooms = _sortForDisplay(filteredRooms);
 
     final loading = roomProvider.loading ||
         (!roomProvider.loaded &&
@@ -668,10 +717,10 @@ class _FindRoomPageState extends State<FindRoomPage> {
           statusBarColor: AppColors.blue_background,
 
           statusBarIconBrightness:
-              _d ? Brightness.light : Brightness.dark,
+          _d ? Brightness.light : Brightness.dark,
 
           statusBarBrightness:
-              _d ? Brightness.dark : Brightness.light,
+          _d ? Brightness.dark : Brightness.light,
         ),
 
         leading: IconButton(
@@ -712,8 +761,8 @@ class _FindRoomPageState extends State<FindRoomPage> {
         ),
 
         itemCount: !loading &&
-                error == null &&
-                rooms.isNotEmpty
+            error == null &&
+            rooms.isNotEmpty
             ? rooms.length + 2
             : 2,
 
@@ -721,7 +770,7 @@ class _FindRoomPageState extends State<FindRoomPage> {
           if (index == 0) {
             return Column(
               crossAxisAlignment:
-                  CrossAxisAlignment.stretch,
+              CrossAxisAlignment.stretch,
 
               children: [
                 _filterCard(),
@@ -739,9 +788,9 @@ class _FindRoomPageState extends State<FindRoomPage> {
                         loading
                             ? 'Loading rooms…'
                             : error != null
-                                ? 'Rooms unavailable'
-                                : '$freeCount of '
-                                    '${rooms.length} rooms free',
+                            ? 'Rooms unavailable'
+                            : '$freeCount of '
+                            '${rooms.length} rooms free',
 
                         style: TextStyle(
                           fontSize: 22,
@@ -759,7 +808,9 @@ class _FindRoomPageState extends State<FindRoomPage> {
                       },
 
                       child: Text(
-                        ascending ? 'A → Z ↓' : 'Z → A ↑',
+                        _myPos != null
+                            ? (ascending ? 'Nearest ↓' : 'Farthest ↑')
+                            : (ascending ? 'A → Z ↓' : 'Z → A ↑'),
 
                         style: TextStyle(
                           color: AppColors.teal,
@@ -779,20 +830,20 @@ class _FindRoomPageState extends State<FindRoomPage> {
 
                     child: Column(
                       crossAxisAlignment:
-                          CrossAxisAlignment.start,
+                      CrossAxisAlignment.start,
 
                       children: [
                         LinearProgressIndicator(
                           color: AppColors.teal,
 
                           backgroundColor:
-                              AppColors.cream,
+                          AppColors.cream,
 
                           value: rooms.isEmpty
                               ? null
                               : (rooms.length -
-                                      checkingCount) /
-                                  rooms.length,
+                              checkingCount) /
+                              rooms.length,
                         ),
 
                         const SizedBox(height: 6),
@@ -860,21 +911,21 @@ class _FindRoomPageState extends State<FindRoomPage> {
                   )
 
                 else if (rooms.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 32,
-                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 32,
+                      ),
 
-                    child: Center(
-                      child: Text(
-                        'No rooms match these filters.',
+                      child: Center(
+                        child: Text(
+                          'No rooms match these filters.',
 
-                        style: TextStyle(
-                          color: AppColors.grey,
+                          style: TextStyle(
+                            color: AppColors.grey,
+                          ),
                         ),
                       ),
                     ),
-                  ),
               ],
             );
           }
@@ -988,17 +1039,17 @@ class _FindRoomPageState extends State<FindRoomPage> {
                     itemBuilder: (_) => buildingOptions
                         .map(
                           (item) => PopupMenuItem<String>(
-                            value: item,
+                        value: item,
 
-                            child: Text(
-                              item,
+                        child: Text(
+                          item,
 
-                              style: TextStyle(
-                                color: AppColors.dark,
-                              ),
-                            ),
+                          style: TextStyle(
+                            color: AppColors.dark,
                           ),
-                        )
+                        ),
+                      ),
+                    )
                         .toList(),
 
                     child: _chipText(building),
@@ -1021,17 +1072,17 @@ class _FindRoomPageState extends State<FindRoomPage> {
                   itemBuilder: (_) => _seatOptions
                       .map(
                         (seats) => PopupMenuItem<int>(
-                          value: seats,
+                      value: seats,
 
-                          child: Text(
-                            '$seats+ seats',
+                      child: Text(
+                        '$seats+ seats',
 
-                            style: TextStyle(
-                              color: AppColors.dark,
-                            ),
-                          ),
+                        style: TextStyle(
+                          color: AppColors.dark,
                         ),
-                      )
+                      ),
+                    ),
+                  )
                       .toList(),
 
                   child: _chipText('$minSeats+ seats'),
@@ -1167,12 +1218,12 @@ class _FindRoomPageState extends State<FindRoomPage> {
   Widget _roomCard(Room room) {
     final icons = room.attributes
         .where(
-          AttributeTags.attributeIcons.containsKey,
-        )
+      AttributeTags.attributeIcons.containsKey,
+    )
         .map(
           (attribute) =>
-              AttributeTags.attributeIcons[attribute]!,
-        )
+      AttributeTags.attributeIcons[attribute]!,
+    )
         .toList();
 
     final availability = availabilityOf(room);
@@ -1190,10 +1241,10 @@ class _FindRoomPageState extends State<FindRoomPage> {
     );
 
     final checking = _scheduleProvider.isLoading(
-          room.building,
-          room.code,
-          appliedDate,
-        ) ||
+      room.building,
+      room.code,
+      appliedDate,
+    ) ||
         (!hasData && scheduleError == null);
 
     String status;
@@ -1250,8 +1301,8 @@ class _FindRoomPageState extends State<FindRoomPage> {
           detail = schedule.eventName.isNotEmpty
               ? schedule.eventName
               : '${schedule.courseInfo?['course'] ?? ''} '
-                      '${schedule.courseInfo?['title'] ?? ''}'
-                  .trim();
+              '${schedule.courseInfo?['title'] ?? ''}'
+              .trim();
         }
 
         bar = AppColors.dark;
@@ -1304,12 +1355,12 @@ class _FindRoomPageState extends State<FindRoomPage> {
 
             child: Column(
               crossAxisAlignment:
-                  CrossAxisAlignment.start,
+              CrossAxisAlignment.start,
 
               children: [
                 Row(
                   crossAxisAlignment:
-                      CrossAxisAlignment.start,
+                  CrossAxisAlignment.start,
 
                   children: [
                     Text(
@@ -1372,7 +1423,7 @@ class _FindRoomPageState extends State<FindRoomPage> {
                   ),
 
                 Text(
-                  '${room.building} · ${room.capacity} seats',
+                  '${room.building} · ${room.capacity} seats${_distanceText(room)}',
 
                   style: TextStyle(
                     fontSize: 13,
