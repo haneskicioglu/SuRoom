@@ -40,7 +40,7 @@ import 'services/notification_controller.dart';
 
 //providers
 import 'package:provider/provider.dart';
-
+import 'providers/schedule_provider.dart';
 import 'providers/user_provider.dart';
 import 'providers/room_provider.dart';
 import 'providers/event_provider.dart';
