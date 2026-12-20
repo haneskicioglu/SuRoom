@@ -86,6 +86,7 @@ Future<void> main() async {
         ChangeNotifierProvider<LocationProvider>(lazy: false,create: (context) => LocationProvider(service: LocationService(),userProvider: context.read<UserProvider>())),
         ChangeNotifierProvider(create: (_) => RoomProvider()..load()),
         ChangeNotifierProvider(create: (_) => EventProvider()..load()),
+        ChangeNotifierProvider(create: (_) => NotificationProvider()),
       ],
       child: const SuRoomApp(),
     ),
