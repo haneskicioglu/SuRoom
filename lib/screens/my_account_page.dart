@@ -539,7 +539,10 @@ class Accountpage extends StatelessWidget {
                           textColor: textColor,
                           accentColor: accentColor,
                           onTap: () {
-                            comingSoon(context, 'Club-Preferences');
+                            Navigator.pushNamed(
+                              context,
+                              '/club_preferences'
+                            );
                           },
                         ),
                       ],

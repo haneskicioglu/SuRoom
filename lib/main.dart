@@ -1,3 +1,4 @@
+import 'package:SURoom/screens/club_preferences.dart';
 import 'package:SURoom/screens/location_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:SURoom/screens/room_schedule.dart';
@@ -191,6 +192,7 @@ class _SuRoomAppState extends State<SuRoomApp> {
         '/tour_screen': (context) => const WebPageScreen(),
         '/sensor_debug': (context) => const SensorDebugScreen(),
         '/location_settings': (context) => const LocationScreen(),
+        '/club_preferences': (context) => const ClubPreferences(),
       },
     );
   }

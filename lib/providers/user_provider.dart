@@ -1,4 +1,3 @@
-// ===== 1a) lib/providers/user_provider.dart  (new file) =====
 import 'dart:async';
 import 'dart:convert';
 
@@ -12,11 +11,9 @@ import '../services/schedule_service.dart';
 
 class UserProvider extends ChangeNotifier {
   static const String _api = 'https://suroom.youcantdrop.com/api';
-
   UserProvider() {
-    // Refresh on login, clear on logout
     _authSub = FirebaseAuth.instance.authStateChanges().listen(
-      (_) => refresh(),
+          (_) => refresh(),
     );
   }
 
@@ -26,6 +23,8 @@ class UserProvider extends ChangeNotifier {
   bool _emailVerified = false;
   Map<String, dynamic> _settings = {};
   Map<String, dynamic>? _claim;
+  String? _preferredClub;
+  List<Map<String, dynamic>> _clubs = [];
   Room? _myClaim;
   bool _loading = false;
   String? _error;
@@ -37,6 +36,8 @@ class UserProvider extends ChangeNotifier {
   bool get emailVerified => _emailVerified;
   Map<String, dynamic> get settings => _settings;
   Map<String, dynamic>? get claimInfo => _claim;
+  String? get preferredClub => _preferredClub;
+  List<Map<String, dynamic>> get clubs => _clubs;
   Room? get myClaim => _myClaim;
   bool get hasClaim => _claim != null;
   bool get loading => _loading;
@@ -53,6 +54,8 @@ class UserProvider extends ChangeNotifier {
     _emailVerified = false;
     _settings = {};
     _claim = null;
+    _preferredClub = null;
+    _clubs = [];
     _myClaim = null;
   }
 
@@ -103,6 +106,13 @@ class UserProvider extends ChangeNotifier {
       _claim = data['claim'] is Map
           ? Map<String, dynamic>.from(data['claim'] as Map)
           : null;
+      _preferredClub = data['preferredClub']?.toString();
+      _clubs = data['clubs'] is List
+          ? (data['clubs'] as List)
+          .whereType<Map>()
+          .map((c) => Map<String, dynamic>.from(c))
+          .toList()
+          : [];
       _myClaim = await _loadClaimRoom(_claim, token);
     } catch (e) {
       print('USER-PROVIDER: error=$e');
@@ -157,6 +167,30 @@ class UserProvider extends ChangeNotifier {
       return '$e';
     }
   }
+  // PATCH /api/me {preferredClub: <club url>}
+  Future<String?> updatePreferredClub(String url) async {
+    final old = _preferredClub;
+    _preferredClub = url;
+    notifyListeners();
+
+    try {
+      final token = await FirebaseAuth.instance.currentUser?.getIdToken();
+      if (token == null) throw Exception('You are not signed in');
+      final res = await http.patch(
+        Uri.parse('$_api/me'),
+        headers: {'Content-Type': 'application/json', 'Authorization': token},
+        body: jsonEncode({'preferredClub': url}),
+      );
+      print('PREFERRED CLUB PATCH: status=${res.statusCode}');
+      if (res.statusCode != 200) throw Exception(_errorOf(res));
+      return null;
+    } catch (e) {
+      _preferredClub = old;
+      notifyListeners();
+      return '$e';
+    }
+  }
+
   Future<void> _clearScheduleCache(String building, String code) =>
       ScheduleService.clearRoomCache(
         buildingCode: building,
