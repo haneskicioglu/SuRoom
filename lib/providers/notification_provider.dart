@@ -1,35 +1,10 @@
 import 'package:flutter/foundation.dart';
-
+import '../services/notification_controller.dart';
 import '../models/app_notification.dart';
 
 class NotificationProvider extends ChangeNotifier {
 
-  static const List<AppNotification> _demo = [
-    AppNotification(
-      id: 'lecture',
-      title: 'Upcoming Lecture!',
-      body: 'A lecture is about to start in 15 minutes in this room',
-    ),
-
-    AppNotification(
-      id: 'event',
-      title: 'Upcoming Event!',
-      body: 'An event is going to take place in 15 minutes in this room',
-    ),
-
-    AppNotification(
-      id: 'checkout',
-      title: 'Leaving the room?',
-      body: 'Don’t forget to check out so that other students know '
-          'that the room is available',
-    ),
-
-    AppNotification(
-      id: 'available',
-      title: 'Room Available!',
-      body: 'FENS G032 has no recorded activity going on right now',
-    ),
-  ];
+  static const List<AppNotification> _demo = [];
 
 
   List<AppNotification> _notifications = _demo;
@@ -60,7 +35,7 @@ class NotificationProvider extends ChangeNotifier {
   }
 
 
-  void addNotification(AppNotification notification) {
+  void addNotification(AppNotification notification,{bool showOnDevice = true}) {
     final exists = _notifications.any(
       (item) => item.id == notification.id,
     );
@@ -73,6 +48,13 @@ class NotificationProvider extends ChangeNotifier {
     ]);
 
     notifyListeners();
+    if (showOnDevice) {
+    NotificationController.show(
+      id: notification.id.hashCode,
+      title: notification.title,
+      body: notification.body,
+    );
+  }
   }
 
 

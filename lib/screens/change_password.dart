@@ -73,7 +73,7 @@ class _ChangePasswordScreenState
           linkDomain: 'auth.suroom.youcantdrop.com',
           androidPackageName: 'com.youcantdrop.suroom',
           androidInstallApp: true,
-          iOSBundleId: 'com.youcantdrop.suroom.app',
+          iOSBundleId: 'com.youcantdrop.suroom',
         ),
       );
 

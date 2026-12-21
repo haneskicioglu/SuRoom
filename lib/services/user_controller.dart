@@ -104,11 +104,11 @@ class UserController {
         'Location update failed: ${response.statusCode}\n${response.body}',
       );
     }
-
     final decoded = jsonDecode(utf8.decode(response.bodyBytes));
     if (decoded is! Map) {
       throw const FormatException('Location response must be a JSON object.');
     }
+    debugPrint('LOC: whereami ok claim=${decoded['claim']}');
     return Map<String, dynamic>.from(decoded);
   }
 

@@ -8,7 +8,7 @@ import '../services/user_controller.dart';
 import 'user_provider.dart';
 
 class LocationProvider extends ChangeNotifier with WidgetsBindingObserver {
-  static const _whereAmIInterval = Duration(seconds: 30);
+  static const _whereAmIInterval = Duration(seconds: 25);
 
   final LocationService _service;
   final UserProvider _userProvider;
@@ -20,6 +20,7 @@ class LocationProvider extends ChangeNotifier with WidgetsBindingObserver {
   String? _observedClaimKey;
   DateTime? _lastWhereAmI;
   int _generation = 0;
+  int? _streamGeneration;
   final Set<Object> _foregroundRequests = {};
   bool _tracking = false;
   bool _background = false;
@@ -109,6 +110,7 @@ class LocationProvider extends ChangeNotifier with WidgetsBindingObserver {
     final foreground = !background && _shouldTrackInForeground;
 
     if (!background && !foreground) {
+      _streamGeneration = null;
       await _subscription?.cancel();
       if (generation != _generation) return;
       _subscription = null;
@@ -124,6 +126,7 @@ class LocationProvider extends ChangeNotifier with WidgetsBindingObserver {
       return;
     }
 
+    _streamGeneration = null;
     await _subscription?.cancel();
     _subscription = null;
     if (generation != _generation) return;
@@ -134,7 +137,7 @@ class LocationProvider extends ChangeNotifier with WidgetsBindingObserver {
 
       _position ??= await _service.getLastKnownPosition();
       if (generation != _generation) return;
-
+      _streamGeneration = generation;
       final subscription = _service
           .getPositionStream(background: background)
           .listen(
@@ -156,7 +159,7 @@ class LocationProvider extends ChangeNotifier with WidgetsBindingObserver {
       _error = null;
       notifyListeners();
     } catch (error) {
-      if (generation != _generation) return;
+      if (generation != _streamGeneration) return;
       _tracking = false;
       _background = false;
       _error = error.toString();
@@ -165,7 +168,8 @@ class LocationProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _onPosition(Position position, int generation) {
-    if (_disposed || generation != _generation) return;
+    debugPrint('LOC: pos=${position.latitude},${position.longitude} bg=$_background');
+    if (_disposed || generation != _streamGeneration) return;
     _position = position;
     _error = null;
     notifyListeners();
@@ -181,7 +185,7 @@ class LocationProvider extends ChangeNotifier with WidgetsBindingObserver {
         now.difference(_lastWhereAmI!) < _whereAmIInterval) {
       return;
     }
-
+    debugPrint('LOC: report claim=$claimKey inFlight=$_whereAmIInFlight');
     _lastWhereAmI = now;
     _whereAmIInFlight = true;
     unawaited(
@@ -235,6 +239,7 @@ class LocationProvider extends ChangeNotifier with WidgetsBindingObserver {
   void dispose() {
     _disposed = true;
     _generation++;
+    _streamGeneration = null;
     _userProvider.removeListener(_onUserChanged);
     WidgetsBinding.instance.removeObserver(this);
     _claimExpiryTimer?.cancel();

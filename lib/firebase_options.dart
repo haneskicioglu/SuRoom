@@ -64,10 +64,11 @@ class DefaultFirebaseOptions {
   );
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyA26at20e2Zk1SoVv8pWLMSeJ0kkokm1HI',
-    appId: '1:755069772339:ios:344a8352aa6cc8c87ef946',
+    appId: '1:755069772339:ios:8c3dcb45aac9b9517ef946',
     messagingSenderId: '755069772339',
     projectId: 'suroom-cs310',
     storageBucket: 'suroom-cs310.firebasestorage.app',
-    iosBundleId: 'com.youcantdrop.suroom.app',
+    iosClientId: '755069772339-dqmp3ntfl3qqihgn0m0qsbj4e5rt806n.apps.googleusercontent.com',
+    iosBundleId: 'com.youcantdrop.suroom',
   );
 }

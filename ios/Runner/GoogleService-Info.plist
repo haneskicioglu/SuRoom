@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>CLIENT_ID</key>
+	<string>755069772339-dqmp3ntfl3qqihgn0m0qsbj4e5rt806n.apps.googleusercontent.com</string>
+	<key>REVERSED_CLIENT_ID</key>
+	<string>com.googleusercontent.apps.755069772339-dqmp3ntfl3qqihgn0m0qsbj4e5rt806n</string>
 	<key>API_KEY</key>
 	<string>AIzaSyA26at20e2Zk1SoVv8pWLMSeJ0kkokm1HI</string>
 	<key>GCM_SENDER_ID</key>
@@ -9,7 +13,7 @@
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
-	<string>com.youcantdrop.suroom.app</string>
+	<string>com.youcantdrop.suroom</string>
 	<key>PROJECT_ID</key>
 	<string>suroom-cs310</string>
 	<key>STORAGE_BUCKET</key>
@@ -25,6 +29,6 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>1:755069772339:ios:344a8352aa6cc8c87ef946</string>
+	<string>1:755069772339:ios:8c3dcb45aac9b9517ef946</string>
 </dict>
 </plist>

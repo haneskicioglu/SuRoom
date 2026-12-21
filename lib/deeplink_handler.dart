@@ -54,14 +54,14 @@ class DeepLinkHandler {
     if (code == null || code.isEmpty) {
       throw FormatException('Verification code is missing.');
     }
+
     final currentUser = FirebaseAuth.instance.currentUser;
     await currentUser?.reload();
-
     if (FirebaseAuth.instance.currentUser?.emailVerified == true) return;
-    debugPrint('Applying email action');
+
     await FirebaseAuth.instance.applyActionCode(code);
-    debugPrint('Email action applied');
     await FirebaseAuth.instance.currentUser?.reload();
+    await FirebaseAuth.instance.currentUser?.getIdToken(true);
     debugPrint(
       'Reload complete; verified=${FirebaseAuth.instance.currentUser?.emailVerified}',
     );
@@ -74,14 +74,6 @@ class DeepLinkHandler {
         _showError('Could not receive the link.');
       },
     );
-
-    try {
-      final initialUri = await _appLinks.getInitialLink();
-      if (initialUri != null) _receive(initialUri);
-    } catch (error, stackTrace) {
-      debugPrint('Could not read initial deep link: $error\n$stackTrace');
-      _showError('Could not open the link.');
-    }
   }
 
   void setAuthenticated(bool value) {
@@ -104,20 +96,17 @@ class DeepLinkHandler {
     _dispatching = true;
 
     try {
-      while (canOpen && _pendingUri != null) {
+      while (_pendingUri != null) {
         final uri = _pendingUri!;
+        final isVerify = _isEmailVerificationLink(uri);
+        if (!_authenticated && !isVerify) break;
         _pendingUri = null;
 
-        await WidgetsBinding.instance.endOfFrame;
-        if (!canOpen) {
-          _pendingUri = uri;
-          break;
+        if (!isVerify) {
+          await WidgetsBinding.instance.endOfFrame;
         }
 
         try {
-          if (navigatorKey.currentState == null) {
-            throw StateError('App navigator is not ready.');
-          }
           await _open(uri);
         } catch (error, stackTrace) {
           debugPrint('Could not open deep link: $error\n$stackTrace');

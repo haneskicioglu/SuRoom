@@ -9,24 +9,32 @@ class LocationService {
       throw StateError('Location services are turned off.');
     }
 
-    var whenInUse = await Permission.locationWhenInUse.status;
-    if (!whenInUse.isGranted) {
-      whenInUse = await Permission.locationWhenInUse.request();
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
     }
-    if (!whenInUse.isGranted) {
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.deniedForever) {
       throw StateError('Location permission was not granted.');
     }
 
     if (!background) return;
 
-    var always = await Permission.locationAlways.status;
-    if (!always.isGranted) {
-      always = await Permission.locationAlways.request();
-    }
-    if (!always.isGranted) {
-      throw StateError(
-        'Allow location access all the time in system settings to track an active claim in the background.',
-      );
+    if (permission != LocationPermission.always) {
+      if (Platform.isIOS) {
+        // Prompts for "Always" if still on "While Using"
+        permission = await Geolocator.requestPermission();
+      } else {
+        var always = await Permission.locationAlways.status;
+        if (!always.isGranted) {
+          always = await Permission.locationAlways.request();
+        }
+        if (!always.isGranted) {
+          throw StateError(
+            'Allow location access all the time in system settings to track an active claim in the background.',
+          );
+        }
+      }
     }
 
     if (Platform.isAndroid) {
@@ -40,7 +48,7 @@ class LocationService {
     await ensurePermission(background: background);
     return Geolocator.getCurrentPosition(
       locationSettings: LocationSettings(
-        accuracy: LocationAccuracy.high,
+        accuracy: background ? LocationAccuracy.high : LocationAccuracy.bestForNavigation,
         distanceFilter: background ? 5 : 0,
       ),
     );
@@ -50,31 +58,24 @@ class LocationService {
     final LocationSettings settings;
     if (Platform.isAndroid) {
       settings = AndroidSettings(
-        accuracy: LocationAccuracy.bestForNavigation,
-        distanceFilter: background ? 5 : 0,
+        accuracy: background ? LocationAccuracy.high : LocationAccuracy.bestForNavigation,
+        distanceFilter: background ? 0 : 1,
         intervalDuration: background
             ? const Duration(seconds: 30)
-            : const Duration(milliseconds: 500),
-        foregroundNotificationConfig: background
-            ? const ForegroundNotificationConfig(
-                notificationTitle: 'SURoom active claim',
-                notificationText:
-                    'Your location is used in the background for your active claim.',
-                enableWakeLock: true,
-              )
-            : null,
+            : const Duration(milliseconds: 500)
       );
     } else if (Platform.isIOS) {
       settings = AppleSettings(
-        accuracy: LocationAccuracy.bestForNavigation,
-        distanceFilter: background ? 5 : 0,
+        accuracy: background ? LocationAccuracy.high : LocationAccuracy.bestForNavigation,
+        distanceFilter: background ? 0 : 1,
         pauseLocationUpdatesAutomatically: !background,
         showBackgroundLocationIndicator: background,
+        allowBackgroundLocationUpdates: background
       );
     } else {
       settings = LocationSettings(
-        accuracy: LocationAccuracy.bestForNavigation,
-        distanceFilter: background ? 5 : 0,
+        accuracy: background ? LocationAccuracy.high : LocationAccuracy.bestForNavigation,
+        distanceFilter: background ? 0 : 1,
       );
     }
     return Geolocator.getPositionStream(locationSettings: settings);

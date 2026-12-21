@@ -216,6 +216,7 @@ async function fetchRooms() {
         const removeValues = buildingsToRemove.map(building => building.building);
         await connection.execute('DELETE FROM building WHERE ' + removeValues.map(() => 'building = ?').join(' OR '), removeValues);
       }
+      await connection.execute("INSERT INTO lastUpdated (updateName, lastUpdate) VALUES ('roomDetails', CURRENT_TIMESTAMP) ON DUPLICATE KEY UPDATE lastUpdate = CURRENT_TIMESTAMP;");
       await connection.commit();
       return { s: true, buildingsAdded: buildingsToAdd.length, buildingsRemoved: buildingsToRemove.length, buildingsUpdated: budldingsToUpdate.length, roomsAdded: toAdd.length, roomsRemoved: toRemove.length, roomsUpdated: toUpdate.length };
     }
@@ -428,6 +429,7 @@ async function fetchEvents() {
       }
       await connection.commit();
       console.log("Done!");
+      await connection.execute("INSERT INTO lastUpdated (updateName, lastUpdate) VALUES ('events', CURRENT_TIMESTAMP) ON DUPLICATE KEY UPDATE lastUpdate = CURRENT_TIMESTAMP;");
       return { s: true, eventsAdded: eventsToAdd.length, eventsRemoved: eventsToRemove.length };
     }
     catch (error) {
@@ -525,6 +527,7 @@ async function fetchClubs() {
         await connection.execute('DELETE FROM clubs WHERE ' + removeValues.map(() => 'url = ?').join(' OR '), removeValues);
       }
       await connection.commit();
+      await connection.execute("INSERT INTO lastUpdated (updateName, lastUpdate) VALUES ('clubs', CURRENT_TIMESTAMP) ON DUPLICATE KEY UPDATE lastUpdate = CURRENT_TIMESTAMP;");
       return { s: true, clubsAdded: newClubs.length, clubsUpdated: updatedCount, clubsRemoved: toBeRemovedClubs.length };
     }
     catch (error) {
@@ -624,6 +627,7 @@ async function fetchClubMembers() {
         await connection.execute('DELETE FROM club_memberships WHERE ' + deletions.map(() => '(club = ? AND email = ?)').join(' OR '), deletions.flat());
       }
       await connection.commit();
+      await connection.execute("INSERT INTO lastUpdated (updateName, lastUpdate) VALUES ('clubMembers', CURRENT_TIMESTAMP) ON DUPLICATE KEY UPDATE lastUpdate = CURRENT_TIMESTAMP;");
       return { s: true, usersAdded, membershipsAdded, membershipsRemoved };
     }
     catch (error) {
@@ -1034,6 +1038,57 @@ async function updateUser(email, data) {
   }
 }
 module.exports.updateUser = updateUser;
+async function saveFCM(email, token, platform = null) {
+  await pool.promise().execute(
+    `INSERT INTO fcm (token, email, platform)
+     VALUES (?, ?, ?)
+     ON DUPLICATE KEY UPDATE email = VALUES(email), platform = VALUES(platform), updatedAt = CURRENT_TIMESTAMP`,
+    [token, email, platform]
+  );
+}
+module.exports.saveFCM = saveFCM;
+async function findFCM(email) {
+  if (!email) return [];
+  const [rows] = await pool.promise().execute(
+    'SELECT token, platform FROM fcm WHERE email = ?',
+    [email]
+  );
+  return rows;
+}
+module.exports.findFCM = findFCM;
+async function deleteFCM(token) {
+  await pool.promise().execute('DELETE FROM fcm WHERE token = ? ORDER BY updatedAt DESC', [token]);
+}
+module.exports.deleteFCM = deleteFCM;
+async function saveLiveToken(email, token, type, activityId = null) {
+  await pool.promise().execute(
+    `INSERT INTO fcmlive (token, email, type, activityId)
+     VALUES (?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE email = VALUES(email), type = VALUES(type), activityId = VALUES(activityId), updatedAt = CURRENT_TIMESTAMP`,
+    [token, email, type, activityId]
+  );
+}
+module.exports.saveLiveToken = saveLiveToken;
+async function findLiveTokens(email, type) {
+  if (!email) return [];
+  const [rows] = await pool.promise().execute(
+    'SELECT token FROM fcmlive WHERE email = ? AND type = ? ORDER BY updatedAt DESC',
+    [email, type]
+  );
+  return rows.map(r => r.token);
+}
+module.exports.findLiveTokens = findLiveTokens;
+async function deleteLiveTokenByActivity(email, activityId) {
+  await pool.promise().execute(
+    'DELETE FROM fcmlive WHERE email = ? AND activityId = ?',
+    [email, activityId]
+  );
+}
+module.exports.deleteLiveTokenByActivity = deleteLiveTokenByActivity;
+async function deleteLiveToken(token) {
+  await pool.promise().execute('DELETE FROM fcmlive WHERE token = ?', [token]);
+}
+module.exports.deleteLiveToken = deleteLiveToken;
 async function claimRoom(user, building, room, reason, until) {
   try {
     const rightNow = new Date();
@@ -1104,7 +1159,12 @@ async function getClaimsForRooms(rooms, user, building, capacity) {
 module.exports.getClaimsForRooms = getClaimsForRooms;
 async function releaseRoom(user) {
   try {
+    const [result] = await pool.promise().execute('SELECT * FROM claim WHERE user = ?', [user]);
+    if (result.length === 0) {
+      return null;
+    }
     await pool.promise().execute('DELETE FROM claim WHERE user = ?', [user]);
+    return result[0];
   }
   catch (error) {
     console.error("DATABASE > Error releasing room:", error);
@@ -1112,3 +1172,18 @@ async function releaseRoom(user) {
   }
 }
 module.exports.releaseRoom = releaseRoom;
+async function getLastUpdates() {
+  try {
+    const [rows] = await pool.promise().execute('SELECT * FROM lastUpdated');
+    const object = {};
+    for (const row of rows) {
+      object[row.updateName] = new Date(row.lastUpdate).getTime();
+    }
+    return object;
+  }
+  catch (error) {
+    console.error("DATABASE > Error fetching last updates:", error);
+    throw error;
+  }
+}
+module.exports.getLastUpdates = getLastUpdates;
