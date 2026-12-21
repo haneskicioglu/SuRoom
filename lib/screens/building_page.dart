@@ -7,6 +7,7 @@ import '../theme_controller.dart';
 import '../providers/location_provider.dart';
 import '../providers/room_provider.dart';
 import '../models/room.dart';
+import '../providers/user_provider.dart';
 
 import 'dart:io';
 import 'dart:convert';
@@ -59,6 +60,16 @@ class _BuildingMapState extends State<BuildingMap> {
   late final Object _locationRequest;
   late final RoomProvider _roomProvider;
 
+
+  static const double _androidLevel0 = 177.5;
+  static final double _level0Altitude = _androidLevel0 - (Platform.isIOS ? 37 : 0);
+  static const double _metersPerFloor = 5.0;
+  int? _buildingLevel;
+  double? _userAlt;
+  double? _anchorAlt;
+  bool _didInitialFloor = false;
+  late final UserProvider _userProvider;
+
   @override
   void initState() {
     super.initState();
@@ -67,6 +78,11 @@ class _BuildingMapState extends State<BuildingMap> {
     _locationRequest = _locationProvider.acquireForegroundTracking();
     _roomProvider = context.read<RoomProvider>();
     _roomProvider.addListener(_onRoomsChanged);
+    _userProvider = context.read<UserProvider>();
+    final initialPos = _locationProvider.position;
+    if (initialPos != null && initialPos.altitude != 0) {
+      _userAlt = initialPos.altitude;
+    }
   }
 
   void _onRoomsChanged() {
@@ -83,6 +99,8 @@ class _BuildingMapState extends State<BuildingMap> {
         _userLat = null;
         _userLon = null;
         _userAccuracy = null;
+        _userAlt = null;
+        _anchorAlt = null;
       });
       return;
     }
@@ -102,8 +120,14 @@ class _BuildingMapState extends State<BuildingMap> {
         final weight = pos.accuracy <= 10 ? 0.5 : 0.25;
         _userLat = _userLat! * (1 - weight) + pos.latitude * weight;
         _userLon = _userLon! * (1 - weight) + pos.longitude * weight;
-        _userAccuracy =
-            (_userAccuracy ?? pos.accuracy) * 0.7 + pos.accuracy * 0.3;
+        _userAccuracy = (_userAccuracy ?? pos.accuracy) * 0.7 + pos.accuracy * 0.3;
+        final goodAlt = pos.altitude != 0 && (pos.altitudeAccuracy <= 0 || pos.altitudeAccuracy <= 15);
+        if (goodAlt) {
+          _userAlt = _userAlt == null
+              ? pos.altitude
+              : _userAlt! * 0.75 + pos.altitude * 0.25;
+          _applyElevationFloor();
+        }
       }
     });
   }
@@ -146,6 +170,7 @@ class _BuildingMapState extends State<BuildingMap> {
           .firstOrNull;
       if (match == null || !mounted) return;
       final loc = match['location'] as Map<String, dynamic>?;
+      final level = (loc?['level'] as num?)?.toInt();
       final corners =
           (loc?['corners'] as List?)
               ?.map((c) => [(c[0] as num).toDouble(), (c[1] as num).toDouble()])
@@ -169,16 +194,55 @@ class _BuildingMapState extends State<BuildingMap> {
           );
         }
         _apiFloors = floors;
+        _buildingLevel = level;
         final allFloors = _availableFloors;
         if (allFloors.isNotEmpty && !allFloors.contains(_floor)) {
           _floor = allFloors.contains(0) ? 0 : allFloors.first;
         }
+        _applyElevationFloor();
       });
     } catch (_) {
       // Falls back to room data if offline
     } finally {
       client.close();
     }
+  }
+
+  void _applyElevationFloor() {
+    if (!_userProvider.setting('detectElevationChanges')) return;
+    if (_userAlt == null || _buildingLevel == null) return;
+
+    final floors = _availableFloors;
+    if (floors.isEmpty) return;
+
+    final estFloor =
+        ((_userAlt! - _level0Altitude) / _metersPerFloor - _buildingLevel!)
+            .round();
+
+    // Do nothing if above the top floor or below the lowest floor
+    if (estFloor < floors.first || estFloor > floors.last) return;
+
+    // Set starting floor once
+    if (!_didInitialFloor) {
+      _didInitialFloor = true;
+      _anchorAlt = _userAlt;
+      if (floors.contains(estFloor)) _floor = estFloor;
+      return;
+    }
+
+    // Wait for a ~4m change before stepping up or down a floor
+    final diff = _userAlt! - (_anchorAlt ?? _userAlt!);
+    if (diff.abs() < 4.0) return;
+
+    final nextFloor = _floor + (diff / _metersPerFloor).round();
+    if (nextFloor < floors.first ||
+        nextFloor > floors.last ||
+        !floors.contains(nextFloor)) {
+      return;
+    }
+
+    _floor = nextFloor;
+    _anchorAlt = _userAlt;
   }
 
   Future<void> _loadRooms() async {
@@ -264,10 +328,7 @@ class _BuildingMapState extends State<BuildingMap> {
         .where((r) => r.floors?.contains(_floor) ?? false)
         .toList();
     final dot = _userUV();
-    final margin = ((_userAccuracy ?? 10) / _buildingWidthMeters).clamp(
-      0.15,
-      0.5,
-    );
+    final margin = ((_userAccuracy ?? 10) / _buildingWidthMeters).clamp(0.15, 0.5,);
     final showDot =
         dot != null &&
         dot.u >= -margin &&
@@ -386,7 +447,11 @@ class _BuildingMapState extends State<BuildingMap> {
                       heroTag: 'floor_$f',
                       backgroundColor: active ? Colors.blue : Colors.white,
                       foregroundColor: active ? Colors.white : Colors.black87,
-                      onPressed: () => setState(() => _floor = f),
+                      onPressed: () => setState(() {
+                        _floor = f;
+                        _didInitialFloor = true;
+                        _anchorAlt = _userAlt;
+                      }),
                       child: Text(_floorLabel(f)),
                     ),
                   );
