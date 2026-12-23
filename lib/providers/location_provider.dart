@@ -143,7 +143,7 @@ class LocationProvider extends ChangeNotifier with WidgetsBindingObserver {
           .listen(
             (position) => _onPosition(position, generation),
             onError: (Object error) {
-              if (generation != _generation) return;
+              if (generation != _streamGeneration) return;
               _error = error.toString();
               notifyListeners();
             },
@@ -159,7 +159,7 @@ class LocationProvider extends ChangeNotifier with WidgetsBindingObserver {
       _error = null;
       notifyListeners();
     } catch (error) {
-      if (generation != _streamGeneration) return;
+      if (generation != _generation) return;
       _tracking = false;
       _background = false;
       _error = error.toString();

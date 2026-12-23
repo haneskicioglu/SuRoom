@@ -144,7 +144,7 @@ async function sendPush(target, data, returnResponse) {
 		if (isLive && data.action === "update" && iosFcmTokens.length === 0) {
 			console.warn("SUROOM-BACKEND > Live Activity update skipped: no iOS FCM registration");
 		}
-		if (isLive && iosFcmTokens.length > 0) {
+		if (isLive && data.action !== "create" && iosFcmTokens.length > 0) {
 			const eventMap = { create: "start", update: "update", delete: "end" };
 			const event = eventMap[data.action] || "update";
 			const tokenType = event === "start" ? "start" : "update";
@@ -173,7 +173,7 @@ async function sendPush(target, data, returnResponse) {
 							liveActivityToken,
 							headers: {
 								"apns-push-type": "liveactivity",
-								"apns-priority": event === "update" ? "5" : "10",
+								"apns-priority": "10",
 								"apns-topic": "com.youcantdrop.suroom.push-type.liveactivity",
 							},
 							payload: {
@@ -183,7 +183,7 @@ async function sendPush(target, data, returnResponse) {
 									"relevance-score": 100,
 									"content-state": contentState,
 									...(event === "start" ? {
-										"input_push_token": 1,
+										"input-push-token": 1,
 										"attributes-type": "LiveActivitiesAppAttributes",
 										attributes: { id: data.id },
 										alert: { title: data.title, body: data.body },
@@ -727,6 +727,7 @@ const server = http.createServer(async function (req, res) {
 				}
 			}
 			else if (directory[0] === "fcmlive") {
+				console.log("fcmlive hit:", req.method, "type=", body.data?.type, "hasUser=", !!user, "hasToken=", !!body.data?.token);
 				if (!user) return returnResponse(401, {}, { e: "Unauthorized. Please provide a valid Firebase ID token in the Authorization header." });
 				const appCheckValid = await verifyAppCheck(req);
 				if (!appCheckValid) return returnResponse(403, {}, { e: "App security check failed" });
@@ -737,6 +738,7 @@ const server = http.createServer(async function (req, res) {
 					if (!body.exists || !body.json || !token || !["start", "update"].includes(type)) {
 						return returnResponse(400, {}, { e: "Invalid request body" });
 					}
+					console.log("Live activity token saved for user:", user.email, "Activity ID:", activityId, "Type:", type);
 					await database.saveLiveToken(user.email, token, type, activityId);
 					return returnResponse(200, {}, { e: "Live Activity token saved" });
 				}
@@ -745,6 +747,7 @@ const server = http.createServer(async function (req, res) {
 					if (!body.exists || !body.json || !activityId) {
 						return returnResponse(400, {}, { e: "Invalid request body" });
 					}
+					console.log("Live activity token deleted for user:", user.email, "Activity ID:", activityId);
 					await database.deleteLiveTokenByActivity(user.email, activityId);
 					return returnResponse(200, {}, { e: "Live Activity token deleted" });
 				}

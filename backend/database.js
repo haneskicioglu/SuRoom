@@ -1050,14 +1050,14 @@ module.exports.saveFCM = saveFCM;
 async function findFCM(email) {
   if (!email) return [];
   const [rows] = await pool.promise().execute(
-    'SELECT token, platform FROM fcm WHERE email = ?',
+    'SELECT token, platform FROM fcm WHERE email = ? ORDER BY updatedAt DESC',
     [email]
   );
   return rows;
 }
 module.exports.findFCM = findFCM;
 async function deleteFCM(token) {
-  await pool.promise().execute('DELETE FROM fcm WHERE token = ? ORDER BY updatedAt DESC', [token]);
+  await pool.promise().execute('DELETE FROM fcm WHERE token = ?', [token]);
 }
 module.exports.deleteFCM = deleteFCM;
 async function saveLiveToken(email, token, type, activityId = null) {

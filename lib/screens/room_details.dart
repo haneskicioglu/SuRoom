@@ -35,7 +35,7 @@ Color get _classBg =>
     _d ? const Color(0xFFBC50B2) : const Color(0xFFED76BB);
 
 Color get _examBg =>
-    _d ? const Color(0xFF6F49C4) : AppColors.red;
+    _d ? const Color(0xFF6B42C5) : const Color(0xFFAD88FF);
 
 Color get _previewBg =>
     _d ? const Color(0xFF2A453A) : AppColors.cream;
