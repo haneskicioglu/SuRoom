@@ -30,3 +30,12 @@ void main() {
 }
 
 
+void main(){
+  group( 'Unit Tests', () {
+    test();
+  }
+
+
+  )
+}
+
