@@ -23,19 +23,3 @@ class ThemeController {
 }
 
 
-class DarkModeTile extends StatelessWidget {
-  const DarkModeTile({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: ThemeController.isDark,
-      builder: (context, dark, _) => SwitchListTile(
-        title: const Text('Dark mode'),
-        secondary: Icon(dark ? Icons.dark_mode : Icons.light_mode),
-        value: dark,
-        onChanged: ThemeController.setDark,
-      ),
-    );
-  }
-}
