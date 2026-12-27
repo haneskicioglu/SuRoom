@@ -6,6 +6,7 @@ import '../theme_controller.dart';
 import '../models/room.dart';
 import '../models/schedule.dart';
 import '../providers/room_provider.dart';
+import '../providers/schedule_provider.dart';
 
 class SearchPage extends StatelessWidget {
   final VoidCallback? onBack;
@@ -155,13 +156,6 @@ class _SearchPageContentState extends State<_SearchPageContent> {
   String _hm(String t) =>
       RegExp(r'^\d{2}:\d{2}:\d{2}$').hasMatch(t) ? t.substring(0, 5) : t;
 
-  bool _isExam(Schedule s) {
-    final n = s.event_name.toLowerCase();
-    return n.contains('exam') ||
-        n.contains('midterm') ||
-        n.contains('final') ||
-        n.contains('quiz');
-  }
 
   String availabilityText(Room room) {
     if (room.isMyClaim) return 'Claimed by you';
@@ -196,7 +190,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
         }
         return const Color(0xFFB63482);
       }
-      if(_isExam(Schedule.fromJson(event))) {
+      if (Schedule.fromJson(event).isExam) {
         if(_d){
           return const Color(0xFFD0A2FF);
         }
@@ -211,7 +205,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
       return const Color(0xFFFFB84E);
     }
     return Colors.teal;
-  }   
+  }
 
 
   Widget filterDropdown(

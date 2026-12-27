@@ -114,14 +114,7 @@ String _eventTitle(Schedule schedule) {
           .trim();
 }
 
-bool _isExam(Schedule schedule) {
-  final name = schedule.event_name.toLowerCase();
 
-  return name.contains('exam') ||
-      name.contains('midterm') ||
-      name.contains('final') ||
-      name.contains('quiz');
-}
 
 
 Future<Room> _fetchRoom(Room room) async {
@@ -251,7 +244,7 @@ class AvailabilityCard extends StatelessWidget {
               ],
             ),
           );
-        } else if (_isExam(schedule)) {
+        } else if (schedule.isExam) {
           color = _examBg;
 
           titleText = 'Exam in Progress';

@@ -54,6 +54,14 @@ class Schedule {
           .map((e) => e.toString())
           .toList();
 
+  bool get isExam {
+    final name = event_name.toLowerCase();
+
+    return name.contains('exam') ||
+        name.contains('midterm') ||
+        name.contains('final') ||
+        name.contains('quiz');
+  }
 
   factory Schedule.fromJson(Map<String, dynamic> json) {
     return Schedule(
