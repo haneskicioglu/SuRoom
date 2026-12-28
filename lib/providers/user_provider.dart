@@ -307,6 +307,32 @@ class UserProvider extends ChangeNotifier {
     }
   }
 
+  Future<String?> updateName(String newName) async {
+    final trimmed = newName.trim();
+    if (trimmed.isEmpty) return 'Name cannot be empty';
+    if (_clubs.isNotEmpty) {
+      return 'Board members of student clubs cannot change their name';
+    }
+
+    try {
+      final token = await FirebaseAuth.instance.currentUser?.getIdToken();
+      if (token == null) return 'You are not signed in';
+
+      final res = await http.patch(
+        Uri.parse('$_api/me'),
+        headers: {'Content-Type': 'application/json', 'Authorization': token},
+        body: jsonEncode({'name': trimmed}),
+      );
+      if (res.statusCode != 200) return _errorOf(res);
+
+      _name = trimmed;
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return 'Connection error: $e';
+    }
+  }
+
   Future<void> _clearScheduleCache(String building, String code) =>
       ScheduleService.clearRoomCache(
         buildingCode: building,

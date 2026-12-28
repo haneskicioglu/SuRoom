@@ -4,30 +4,27 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../app_colors.dart';
 import '../theme_controller.dart';
+import 'package:provider/provider.dart';
+import '../providers/user_provider.dart';
 
 class Accountpage extends StatelessWidget {
   final VoidCallback? onBack;
 
   const Accountpage({super.key, this.onBack});
 
-  // Get the user's name from Firebase or their email.
-  String getName(User? user) {
-    final displayName = user?.displayName?.trim();
-
-    if (displayName != null && displayName.isNotEmpty) {
-      return displayName;
+  String getName(UserProvider userProvider, User? user) {
+    final serverName = userProvider.name?.trim();
+    if (serverName != null && serverName.isNotEmpty) {
+      return serverName;
     }
-
     final username = user?.email?.split('@').first ?? '';
-
     final parts = username
         .split(RegExp(r'[._-]+'))
         .where((part) => part.isNotEmpty);
 
-    final name = parts.map((part) {
-      return part[0].toUpperCase() + part.substring(1);
-    }).join(' ');
-
+    final name = parts
+        .map((part) => part[0].toUpperCase() + part.substring(1))
+        .join(' ');
     return name.isEmpty ? 'SuRoom User' : name;
   }
 
