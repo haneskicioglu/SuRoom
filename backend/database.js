@@ -1038,6 +1038,52 @@ async function updateUser(email, data) {
   }
 }
 module.exports.updateUser = updateUser;
+async function deleteUser(userRecord) {
+  try {
+    const [user] = await pool.promise().execute('SELECT * FROM user WHERE email = ?', [userRecord.email]);
+    if (user.length === 0) {
+      throw new Error(`User with email ${userRecord.email} does not exist`);
+    }
+    const connection = await pool.promise().getConnection();
+    try {
+      await connection.beginTransaction();
+      if (userRecord.claim) {
+        const [claimResult] = await connection.execute('DELETE FROM claim WHERE user = ?', [userRecord.email]);
+        if (claimResult.affectedRows === 0) {
+          throw new Error(`Failed to delete claim for user ${userRecord.email}`);
+        }
+      }
+      await connection.execute('DELETE FROM fcm WHERE email = ?', [userRecord.email]);
+      await connection.execute('DELETE FROM fcmlive WHERE email = ?', [userRecord.email]);
+      if (userRecord.clubs && userRecord.clubs.length > 0) {
+        const [settingsResult] = await connection.execute('UPDATE user SET settings = ? WHERE email = ?', [null, userRecord.email]);
+        if (settingsResult.affectedRows === 0) {
+          throw new Error(`Failed to reset settings for user ${userRecord.email}`);
+        }
+      }
+      else {
+        const [deleteResult] = await connection.execute('DELETE FROM user WHERE email = ?', [userRecord.email]);
+        if (deleteResult.affectedRows === 0) {
+          throw new Error(`Failed to delete user ${userRecord.email}`);
+        }
+      }
+      await connection.commit();
+      return true;
+    }
+    catch (error) {
+      await connection.rollback();
+      throw error;
+    }
+    finally {
+      await connection.release();
+    }
+  }
+  catch (error) {
+    console.error("DATABASE > Error deleting user:", error);
+    return false;
+  }
+}
+module.exports.deleteUser = deleteUser;
 async function saveFCM(email, token, platform = null) {
   await pool.promise().execute(
     `INSERT INTO fcm (token, email, platform)

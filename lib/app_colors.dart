@@ -21,7 +21,6 @@ class AppColors {
   static Color get darkRed         => _d ? const Color(0xFF4E2C78) : const Color(0xFF440606);
   static Color get blurple         => _d ? const Color(0xFF7B3C3A) : const Color(0xFF493B54);
 
-
   static const onLime = Color(0xFF1E2B33);
 
 
@@ -125,6 +124,9 @@ class CustomButton extends SizedBox {
     super.key,
     super.width,
     super.height,
+    Color? background,
+    Color foreground = AppColors.onLime,
+    Color? border,
     VoidCallback? onPressed,
     required String text,
     double fontSize = 14,
@@ -132,12 +134,12 @@ class CustomButton extends SizedBox {
     child: ElevatedButton(
       onPressed: onPressed,
       style: ElevatedButton.styleFrom(
-        backgroundColor: AppColors.lime,
-        foregroundColor: AppColors.onLime,
+        backgroundColor: background ?? AppColors.lime,
+        foregroundColor: foreground,
         elevation: 1,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(7),
-          side: BorderSide(color: AppColors.green),
+          side: BorderSide(color: border ?? AppColors.green),
         ),
       ),
       child: Text(

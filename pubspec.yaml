@@ -50,6 +50,7 @@ dependencies:
   flutter_local_notifications: ^23.2.0
   firebase_messaging: ^17.2.0
   live_activities: ^2.6.1
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_launcher_icons: ^0.14.4

@@ -274,7 +274,7 @@ const server = http.createServer(async function (req, res) {
 		}).catch(err => ({ exists: false, json: false, data: null, err: err }));
 		function returnResponse(statusCode = 200, headers = {}, data) {
 			if (!res.headersSent) {
-				headers["Content-Type"] = "application/json; charset=utf-8";
+				if (headers && !headers["Content-Type"]) headers["Content-Type"] = "application/json; charset=utf-8";
 				res.writeHead(statusCode, headers);
 			}
 			if (typeof data === "object") data = JSON.stringify(data);
@@ -282,7 +282,7 @@ const server = http.createServer(async function (req, res) {
 		}
 		function returnHeaderOnly(statusCode = 200, headers = {}) {
 			res.headersSent = true;
-			headers["Content-Type"] = "application/json; charset=utf-8";
+			if (headers && !headers["Content-Type"]) headers["Content-Type"] = "application/json; charset=utf-8";
 			res.writeHead(statusCode, headers);
 		}
 		async function verifyAppCheck(req) {
@@ -333,6 +333,41 @@ const server = http.createServer(async function (req, res) {
 					}
 				});
 			}
+		}
+		else if (directory[0] === "fontitalic.ttf") {
+			fs.readFile(path.join(__dirname, "..", "assets", "fonts", "NexaItalic.ttf"), (err, data) => {
+				if (err) {
+					console.error("SUROOM-BACKEND > Error reading NexaItalic.ttf:", err);
+					return returnResponse(500, {}, { e: "Internal server error" });
+				}
+				res.writeHead(200, {
+					"Content-Type": "font/ttf",
+					"Cache-Control": "public, max-age=86400",
+				});
+				res.end(data);
+			});
+		}
+		else if (directory[0] === "font.ttf") {
+			fs.readFile(path.join(__dirname, "..", "assets", "fonts", "Nexa.ttf"), (err, data) => {
+				if (err) {
+					console.error("SUROOM-BACKEND > Error reading Nexa.ttf:", err);
+					return returnResponse(500, {}, { e: "Internal server error" });
+				}
+				res.writeHead(200, {
+					"Content-Type": "font/ttf",
+					"Cache-Control": "public, max-age=86400",
+				});
+				res.end(data);
+			});
+		}
+		else if (directory[0] === "deleteaccount") {
+			fs.readFile(path.join(__dirname, "staticpages", "deleteaccount.html"), "utf8", (err, data) => {
+				if (err) {
+					console.error("SUROOM-BACKEND > Error reading deleteaccount.html:", err);
+					returnResponse(500, {}, { e: "Internal server error" });
+				}
+				else returnResponse(200, { "Content-Type": "text/html" }, data);
+			});
 		}
 		else if (directory[0] === "api") {
 			directory.shift();
@@ -387,6 +422,22 @@ const server = http.createServer(async function (req, res) {
 					const userUpdateResult = await database.updateUser(user.email, body.data);
 					if (!userUpdateResult) return returnResponse(500, {}, { e: "Error updating user" });
 					returnResponse(200, {}, { email: user.email, emailVerified: user.emailVerified, ...userUpdateResult });
+				}
+				else if (req.method === "DELETE") {
+					const appCheckValid = await verifyAppCheck(req);
+					if (!appCheckValid) {
+						return returnResponse(403, {}, { e: "App security check failed" });
+					}
+					try {
+						await getAuth().deleteUser(user.uid);
+						const deleteResult = await database.deleteUser(userRecord);
+						if (deleteResult !== true) return returnResponse(500, {}, { e: "Error deleting user from database" });
+						return returnResponse(200, {}, { e: "User deleted successfully. Goodbye!" });
+					}
+					catch (error) {
+						console.error("SUROOM-BACKEND > Error deleting user:", error);
+						return returnResponse(500, {}, { e: "Error deleting user. Please contact support." });
+					}
 				}
 				else return returnResponse(405, {}, { e: "Method not allowed" });
 			}

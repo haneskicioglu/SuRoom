@@ -12,20 +12,12 @@ class Accountpage extends StatelessWidget {
 
   const Accountpage({super.key, this.onBack});
 
-  String getName(UserProvider userProvider, User? user) {
-    final serverName = userProvider.name?.trim();
-    if (serverName != null && serverName.isNotEmpty) {
-      return serverName;
+  String getName(UserProvider userProvider) {
+    final name = userProvider.name?.trim();
+    if (name != null && name.isNotEmpty) {
+      return name;
     }
-    final username = user?.email?.split('@').first ?? '';
-    final parts = username
-        .split(RegExp(r'[._-]+'))
-        .where((part) => part.isNotEmpty);
-
-    final name = parts
-        .map((part) => part[0].toUpperCase() + part.substring(1))
-        .join(' ');
-    return name.isEmpty ? 'SuRoom User' : name;
+    return 'SuRoom User';
   }
 
   // Generate initials for the profile avatar.
@@ -43,8 +35,9 @@ class Accountpage extends StatelessWidget {
   Future<void> editProfile(
       BuildContext context,
       User user,
+      UserProvider userProvider
       ) async {
-    String name = getName(user);
+    String name = getName(userProvider);
 
     final newName = await showDialog<String>(
       context: context,
@@ -82,22 +75,22 @@ class Accountpage extends StatelessWidget {
     if (newName == null) return;
 
     try {
-      await user.updateDisplayName(newName);
-      await user.reload();
+      if (newName == null || newName == getName(userProvider)) return;
 
-      if (!context.mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Profile updated successfully'),
-        ),
-      );
-    } on FirebaseAuthException catch (e) {
+      final error = await userProvider.updateName(newName);
       if (!context.mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(e.message ?? 'Profile update failed'),
+          content: Text(error ?? 'Profile updated successfully'),
+        ),
+      );
+    } on Exception catch (e) {
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
         ),
       );
     }
@@ -308,7 +301,8 @@ class Accountpage extends StatelessWidget {
 
             builder: (context, snapshot) {
               final user = snapshot.data;
-              final name = getName(user);
+              final userProvider = context.watch<UserProvider>();
+              final name = getName(userProvider);
 
               return SafeArea(
                 child: ListView(
@@ -451,7 +445,7 @@ class Accountpage extends StatelessWidget {
                             child: OutlinedButton.icon(
                               onPressed: user == null
                                   ? null
-                                  : () => editProfile(context, user),
+                                  : () => editProfile(context, user, userProvider),
                               icon: const Icon(
                                 Icons.edit_outlined,
                                 size: 18,
@@ -539,6 +533,21 @@ class Accountpage extends StatelessWidget {
                             Navigator.pushNamed(
                               context,
                               '/club_preferences'
+                            );
+                          },
+                        ),
+                        const Divider(height: 1, indent: 70),
+
+                        settingsTile(
+                          icon: Icons.no_accounts_rounded,
+                          title: 'Delete Account',
+                          description: 'Permanently delete your account',
+                          textColor: textColor,
+                          accentColor: accentColor,
+                          onTap: () {
+                            Navigator.pushNamed(
+                                context,
+                                '/delete_account'
                             );
                           },
                         ),

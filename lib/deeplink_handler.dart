@@ -159,6 +159,7 @@ class DeepLinkHandler {
         'search' => '/search_room_page',
         'nearest' => '/nearest_room',
         'account' => '/my_account_page',
+        'deleteaccount' => '/delete_account',
         _ => null,
       };
 
