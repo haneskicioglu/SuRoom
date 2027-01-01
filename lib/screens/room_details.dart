@@ -813,6 +813,7 @@ class _RoomDetailsBodyState
 
               const SizedBox(width: 12),
 
+              if ((room.tourURL ?? '').isNotEmpty)
               CustomButton(
                 text: '360°',
                 onPressed: () {
