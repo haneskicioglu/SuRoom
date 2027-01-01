@@ -58,6 +58,30 @@ async function fetchSUIS(endpoint) {
   }
 }
 module.exports.fetchSUIS = fetchSUIS;
+async function validateURL(url) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
+  try {
+    let res = await fetch(url, {
+      method: "HEAD",
+      redirect: "follow",
+      signal: controller.signal
+    });
+    if (res.status === 405) {
+      res = await fetch(url, {
+        method: "GET",
+        redirect: "follow",
+        signal: controller.signal
+      });
+    }
+    res.body?.destroy?.();
+    return res.ok ? url : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 async function fetchRooms() {
   try {
     const rooms = await fetchSUIS("prod/sis_api.room_service.api_get_rooms");
@@ -66,6 +90,7 @@ async function fetchRooms() {
     const [hardcodedRooms] = await pool.promise().execute('SELECT * FROM hardcodedRoom');
     const [hardcodedBuildings] = await pool.promise().execute('SELECT * FROM hardcodedBuilding');
     const uniqueBuildings = new Set();
+
     for (const room of rooms) {
       if (!uniqueBuildings.has(room.building_code)) {
         const hardcodedBuilding = hardcodedBuildings.find(hb => hb.id === room.building_code);
@@ -79,6 +104,23 @@ async function fetchRooms() {
         room.attributes.push("Locked");
       }
     }
+    const concurrency = 20;
+    const results = [];
+    let index = 0;
+
+    async function tourWorker() {
+      while (index < rooms.length) {
+        const room = rooms[index++];
+        const url = `https://w6.sabanciuniv.edu/fens/virtual-tours/${room.building_code.toLowerCase()}/${room.room_code}`;
+        room.tourURL = await validateURL(url);
+      }
+    }
+
+    await Promise.all(
+      Array.from({ length: Math.min(concurrency, rooms.length) }, tourWorker)
+    );
+
+
     const [buildingRows] = await pool.promise().execute('SELECT building, name FROM building');
     const buildingsToAdd = [];
     const buildingsToRemove = [];
@@ -134,7 +176,7 @@ async function fetchRooms() {
       if (remote) {
         const localAttributes = room.attributes ? room.attributes.split(',').map(attr => attr.trim()) : [];
         const remoteAttributes = remote.attributes || [];
-        if (room.description !== remote.room_desc || room.category !== remote.category || room.capacity !== remote.capacity || room.efficiency !== remote.efficiency || JSON.stringify(localAttributes.sort()) !== JSON.stringify(remoteAttributes.sort())) {
+        if (room.description !== remote.room_desc || room.category !== remote.category || room.capacity !== remote.capacity || room.efficiency !== remote.efficiency || JSON.stringify(localAttributes.sort()) !== JSON.stringify(remoteAttributes.sort()) || (room.tourURL ?? null) !== (remote.tourURL ?? null)) {
           toUpdate.push(`${room.building}|${room.code}`);
         }
       }
@@ -163,7 +205,7 @@ async function fetchRooms() {
             room.category ?? null, room.capacity ?? null, room.efficiency ?? null,
             room.attributes ? room.attributes.join(',') : null,
             room.aliases ? (Array.isArray(room.aliases) ? room.aliases.join(',') : room.aliases) : null,
-            "https://w6.sabanciuniv.edu/fens/virtual-tours/" + room.building_code.toLowerCase() + "/" + room.room_code
+            room.tourURL ?? null
           ];
         });
         await connection.execute('INSERT INTO room (building, code, description, category, capacity, efficiency, attributes, aliases, tourURL) VALUES ' + addValues.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', '), addValues.flat());
@@ -209,7 +251,13 @@ async function fetchRooms() {
             updatedFields.push('aliases = ?');
             updatedValues.push(room.aliases);
           }
-          await connection.execute(`UPDATE room SET ${updatedFields.join(', ')} WHERE building = ? AND code = ?`, [...updatedValues, building, code]);
+          if ((room.tourURL ?? null) !== (local.tourURL ?? null)) {
+            updatedFields.push('tourURL = ?');
+            updatedValues.push(room.tourURL ?? null);
+          }
+          if (updatedFields.length > 0) {
+            await connection.execute(`UPDATE room SET ${updatedFields.join(', ')} WHERE building = ? AND code = ?`, [...updatedValues, building, code]);
+          }
         }
       }
       if (buildingsToRemove.length > 0) {
