@@ -212,9 +212,12 @@ class _LoginScreenState extends State<LoginScreen> {
                           children: [
                             // USERNAME INPUT
                             Expanded(
-                              child: TextFormField(
+                             child: TextFormField(
                                 controller: emailController,
-                                keyboardType: TextInputType.text,
+                                keyboardType: TextInputType.emailAddress,
+                                autocorrect: false,
+                                enableSuggestions: false,
+                                textCapitalization: TextCapitalization.none,
                                 style: TextStyle(color: AppColors.dark),
                                 decoration: InputDecoration(
                                   hintText: 'Username',
