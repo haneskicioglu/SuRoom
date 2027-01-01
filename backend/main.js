@@ -605,6 +605,10 @@ const server = http.createServer(async function (req, res) {
 			}
 			else if (directory[0] === "claimroom") {
 				if (!user) return returnResponse(401, {}, { e: "Unauthorized. Please provide a valid Firebase ID token in the Authorization header." });
+				const appCheckValid = await verifyAppCheck(req);
+				if (!appCheckValid) {
+					return returnResponse(403, {}, { e: "App security check failed" });
+				}
 				const userRecord = await database.getUser(user.email);
 				if (!userRecord) return returnResponse(404, {}, { e: "User not found in the database. Please use /api/me first!" });
 				if (!user.emailVerified) return returnResponse(403, {}, { e: "Email not verified. Please verify your email before claiming a room." });
