@@ -74,11 +74,9 @@ Future<void> main() async {
 
   final user = await FirebaseAuth.instance.authStateChanges().first;
 
-  try {
-    await FirebaseAuth.instance.currentUser?.reload();
-  } catch (e) {
-    debugPrint('RELOAD ERROR $e');
-  }
+
+  await FirebaseAuth.instance.currentUser?.reload();
+
 
   final notificationProvider = NotificationProvider();
   await NotificationController.init();
