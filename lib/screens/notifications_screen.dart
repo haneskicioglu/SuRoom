@@ -93,17 +93,17 @@ class NotificationsScreen extends StatelessWidget {
 
       builder: (context, dark, _) {
         return Scaffold(
-          backgroundColor: AppColors.blue_background,
+          backgroundColor: AppColors.blueBackground,
 
           appBar: AppBar(
             toolbarHeight: 80,
 
-            backgroundColor: AppColors.blue_background,
+            backgroundColor: AppColors.blueBackground,
 
-            surfaceTintColor: AppColors.blue_background,
+            surfaceTintColor: AppColors.blueBackground,
 
             systemOverlayStyle: SystemUiOverlayStyle(
-              statusBarColor: AppColors.blue_background,
+              statusBarColor: AppColors.blueBackground,
 
               statusBarIconBrightness: dark
                   ? Brightness.light

@@ -296,10 +296,10 @@ class _RoomScheduleScreenState extends State<RoomScheduleScreen> {
 
     final appBar = AppBar(
       toolbarHeight: 80,
-      backgroundColor: AppColors.blue_background,
-      surfaceTintColor: AppColors.blue_background,
+      backgroundColor: AppColors.blueBackground,
+      surfaceTintColor: AppColors.blueBackground,
       systemOverlayStyle: SystemUiOverlayStyle(
-        statusBarColor: AppColors.blue_background,
+        statusBarColor: AppColors.blueBackground,
         statusBarIconBrightness:
             _d ? Brightness.light : Brightness.dark,
         statusBarBrightness:
@@ -325,7 +325,7 @@ class _RoomScheduleScreenState extends State<RoomScheduleScreen> {
 
     if (room == null) {
       return Scaffold(
-        backgroundColor: AppColors.blue_background,
+        backgroundColor: AppColors.blueBackground,
         appBar: appBar,
         body: Center(
           child: Text(
@@ -370,7 +370,7 @@ class _RoomScheduleScreenState extends State<RoomScheduleScreen> {
         : const <(String, String, String, String, String)>[];
 
     return Scaffold(
-      backgroundColor: AppColors.blue_background,
+      backgroundColor: AppColors.blueBackground,
       appBar: appBar,
       body: SafeArea(
         top: false,

@@ -355,10 +355,10 @@ class _SearchPageContentState extends State<_SearchPageContent> {
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 80,
-        backgroundColor: AppColors.blue_background,
-        surfaceTintColor: AppColors.blue_background,
+        backgroundColor: AppColors.blueBackground,
+        surfaceTintColor: AppColors.blueBackground,
         systemOverlayStyle: SystemUiOverlayStyle(
-          statusBarColor: AppColors.blue_background,
+          statusBarColor: AppColors.blueBackground,
           statusBarIconBrightness: _d ? Brightness.light : Brightness.dark,
           statusBarBrightness: _d ? Brightness.dark : Brightness.light,
         ),
@@ -386,7 +386,7 @@ class _SearchPageContentState extends State<_SearchPageContent> {
           ],
         ),
       ),
-      backgroundColor: AppColors.blue_background,
+      backgroundColor: AppColors.blueBackground,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 22),

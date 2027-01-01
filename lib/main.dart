@@ -1,8 +1,7 @@
-import 'package:SURoom/screens/club_preferences.dart';
-import 'package:SURoom/screens/delete_account.dart';
-import 'package:SURoom/screens/location_settings.dart';
+import 'screens/club_preferences.dart';
+import 'screens/location_settings.dart';
+import 'screens/room_schedule.dart';
 import 'package:flutter/material.dart';
-import 'package:SURoom/screens/room_schedule.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'deeplink_handler.dart';
@@ -204,7 +203,7 @@ class _SuRoomAppState extends State<SuRoomApp> {
 
       theme: ThemeData(
         colorSchemeSeed: AppColors.green,
-        scaffoldBackgroundColor: AppColors.blue_background,
+        scaffoldBackgroundColor: AppColors.blueBackground,
         fontFamily: 'Nexa',
       ),
 
@@ -226,7 +225,6 @@ class _SuRoomAppState extends State<SuRoomApp> {
         '/sensor_debug': (context) => const SensorDebugScreen(),
         '/location_settings': (context) => const LocationScreen(),
         '/club_preferences': (context) => const ClubPreferences(),
-        '/delete_account': (context) => const DeleteAccount(),
       },
     );
   }

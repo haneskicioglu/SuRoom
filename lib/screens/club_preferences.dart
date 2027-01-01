@@ -14,10 +14,10 @@ class ClubPreferences extends StatelessWidget {
     final clubs = user.clubs;
 
     return Scaffold(
-      backgroundColor: AppColors.blue_background,
+      backgroundColor: AppColors.blueBackground,
       appBar: AppBar(
-        backgroundColor: AppColors.blue_background,
-        surfaceTintColor: AppColors.blue_background,
+        backgroundColor: AppColors.blueBackground,
+        surfaceTintColor: AppColors.blueBackground,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios_new, color: AppColors.dark, size: 22),
           onPressed: () => Navigator.maybePop(context),

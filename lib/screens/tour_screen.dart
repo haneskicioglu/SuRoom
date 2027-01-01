@@ -52,10 +52,10 @@ class _WebPageScreenState extends State<WebPageScreen> {
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 80,
-        backgroundColor: AppColors.blue_background,
-        surfaceTintColor: AppColors.blue_background,
+        backgroundColor: AppColors.blueBackground,
+        surfaceTintColor: AppColors.blueBackground,
         systemOverlayStyle: SystemUiOverlayStyle(
-          statusBarColor: AppColors.blue_background,
+          statusBarColor: AppColors.blueBackground,
           statusBarIconBrightness: Brightness.dark,
           statusBarBrightness: Brightness.light,
         ),

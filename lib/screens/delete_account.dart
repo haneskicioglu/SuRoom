@@ -69,10 +69,10 @@ class _DeleteAccountState extends State<DeleteAccount> {
     return PopScope<Object?>(
       canPop: !_isDeleting,
       child: Scaffold(
-        backgroundColor: AppColors.blue_background,
+        backgroundColor: AppColors.blueBackground,
         appBar: AppBar(
-          backgroundColor: AppColors.blue_background,
-          surfaceTintColor: AppColors.blue_background,
+          backgroundColor: AppColors.blueBackground,
+          surfaceTintColor: AppColors.blueBackground,
           leading: IconButton(
             icon: Icon(Icons.arrow_back_ios_new, color: AppColors.dark, size: 22),
             onPressed: _isDeleting?null:() => Navigator.maybePop(context),
@@ -175,7 +175,7 @@ class _DeleteAccountState extends State<DeleteAccount> {
     final bool dark = ThemeController.isDark.value;
     final backgroundColor = dark
         ? const Color(0xFF1B252A)
-        : AppColors.blue_background;
+        : AppColors.blueBackground;
 
     final cardColor = dark
         ? const Color(0xFF29363D)

@@ -339,10 +339,10 @@ class _BuildingMapState extends State<BuildingMap> {
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 80,
-        backgroundColor: AppColors.blue_background,
-        surfaceTintColor: AppColors.blue_background,
+        backgroundColor: AppColors.blueBackground,
+        surfaceTintColor: AppColors.blueBackground,
         systemOverlayStyle: SystemUiOverlayStyle(
-          statusBarColor: AppColors.blue_background,
+          statusBarColor: AppColors.blueBackground,
           statusBarIconBrightness: _d ? Brightness.light : Brightness.dark,
           statusBarBrightness: _d ? Brightness.dark : Brightness.light,
         ),

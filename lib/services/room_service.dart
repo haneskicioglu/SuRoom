@@ -68,7 +68,7 @@ class RoomService {
         '$_host/room/${Uri.encodeComponent(building)}/${Uri.encodeComponent(Uri.encodeComponent(code))}');
     final token = await FirebaseAuth.instance.currentUser?.getIdToken();
     final response = await http.get(url,
-      headers: {if (token != null) 'Authorization': token},
+      headers: {'Authorization': ?token},
     ).timeout(const Duration(seconds: 15));
 
     if (response.statusCode != 200) {

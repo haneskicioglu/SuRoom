@@ -170,7 +170,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
               child: Container(
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  color: AppColors.blue_background,
+                  color: AppColors.blueBackground,
                   borderRadius: const BorderRadius.only(
                     bottomLeft: Radius.circular(26),
                     bottomRight: Radius.circular(26),

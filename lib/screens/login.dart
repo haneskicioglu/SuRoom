@@ -158,7 +158,7 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Container(
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  color: AppColors.blue_background,
+                  color: AppColors.blueBackground,
                   borderRadius: const BorderRadius.only(
                     bottomLeft: Radius.circular(26),
                     bottomRight: Radius.circular(26),
@@ -257,7 +257,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               padding:
                               const EdgeInsets.symmetric(horizontal: 10),
                               decoration: BoxDecoration(
-                                color: AppColors.blue_background,
+                                color: AppColors.blueBackground,
                                 borderRadius: const BorderRadius.only(
                                   topRight: Radius.circular(15),
                                   bottomRight: Radius.circular(15),

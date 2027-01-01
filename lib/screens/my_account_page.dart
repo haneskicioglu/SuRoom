@@ -246,7 +246,7 @@ class Accountpage extends StatelessWidget {
       builder: (context, dark, _) {
         final backgroundColor = dark
             ? const Color(0xFF1B252A)
-            : AppColors.blue_background;
+            : AppColors.blueBackground;
 
         final cardColor = dark
             ? const Color(0xFF29363D)

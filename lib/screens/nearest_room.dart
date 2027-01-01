@@ -131,13 +131,22 @@ class _FindRoomPageState extends State<FindRoomPage> {
       _d ? const Color(0xFFA6B473) : AppColors.lime;
 
 
+  static TimeOfDay _defaultStart() => TimeOfDay.now();
+
+  static TimeOfDay _defaultEnd() {
+    final now = TimeOfDay.now();
+    final m = now.hour * 60 + now.minute + 60;
+
+    return m >= 24 * 60
+        ? const TimeOfDay(hour: 23, minute: 59)
+        : TimeOfDay(hour: m ~/ 60, minute: m % 60);
+  }
+
   DateTime date = DateTime.now();
 
-  TimeOfDay start =
-  const TimeOfDay(hour: 14, minute: 0);
+  TimeOfDay start = _defaultStart();
 
-  TimeOfDay end =
-  const TimeOfDay(hour: 15, minute: 0);
+  TimeOfDay end = _defaultEnd();
 
   String building = 'Any building';
 
@@ -156,11 +165,9 @@ class _FindRoomPageState extends State<FindRoomPage> {
 
   DateTime appliedDate = DateTime.now();
 
-  TimeOfDay appliedStart =
-  const TimeOfDay(hour: 14, minute: 0);
+  TimeOfDay appliedStart = _defaultStart();
 
-  TimeOfDay appliedEnd =
-  const TimeOfDay(hour: 15, minute: 0);
+  TimeOfDay appliedEnd = _defaultEnd();
 
 
   late final RoomProvider _roomProvider;
@@ -428,15 +435,9 @@ class _FindRoomPageState extends State<FindRoomPage> {
     setState(() {
       date = DateTime.now();
 
-      start = const TimeOfDay(
-        hour: 14,
-        minute: 0,
-      );
+      start = _defaultStart();
 
-      end = const TimeOfDay(
-        hour: 15,
-        minute: 0,
-      );
+      end = _defaultEnd();
 
       building = 'Any building';
 
@@ -704,17 +705,17 @@ class _FindRoomPageState extends State<FindRoomPage> {
     }).length;
 
     return Scaffold(
-      backgroundColor: AppColors.blue_background,
+      backgroundColor: AppColors.blueBackground,
 
       appBar: AppBar(
         toolbarHeight: 80,
 
-        backgroundColor: AppColors.blue_background,
+        backgroundColor: AppColors.blueBackground,
 
-        surfaceTintColor: AppColors.blue_background,
+        surfaceTintColor: AppColors.blueBackground,
 
         systemOverlayStyle: SystemUiOverlayStyle(
-          statusBarColor: AppColors.blue_background,
+          statusBarColor: AppColors.blueBackground,
 
           statusBarIconBrightness:
           _d ? Brightness.light : Brightness.dark,
@@ -992,7 +993,7 @@ class _FindRoomPageState extends State<FindRoomPage> {
             height: 1,
             indent: 16,
             endIndent: 16,
-            color: AppColors.blue_background,
+            color: AppColors.blueBackground,
           ),
 
           ListTile(

@@ -36,10 +36,10 @@ class MapPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 80,
-        backgroundColor: AppColors.blue_background,
-        surfaceTintColor: AppColors.blue_background,
+        backgroundColor: AppColors.blueBackground,
+        surfaceTintColor: AppColors.blueBackground,
         systemOverlayStyle: SystemUiOverlayStyle(
-          statusBarColor: AppColors.blue_background,
+          statusBarColor: AppColors.blueBackground,
           statusBarIconBrightness: Brightness.dark,
           statusBarBrightness: Brightness.light,
         ),
@@ -61,7 +61,7 @@ class MapPage extends StatelessWidget {
         ),
       ),
       body: Container(
-        color: AppColors.blue_background,
+        color: AppColors.blueBackground,
         child: SafeArea(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

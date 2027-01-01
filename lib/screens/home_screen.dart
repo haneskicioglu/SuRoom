@@ -62,7 +62,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return ValueListenableBuilder<bool>(
       valueListenable: ThemeController.isDark,
       builder: (context, _, __) => Scaffold(
-        backgroundColor: AppColors.blue_background,
+        backgroundColor: AppColors.blueBackground,
         appBar: _tab == 0
             ? _buildAppBar(context, (tab) {
           if (tab != null) _setTab(tab);

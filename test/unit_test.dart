@@ -1,9 +1,10 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/models/user.dart';
 import '../lib/models/schedule.dart';
-import 'package:SURoom/theme_controller.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../lib/theme_controller.dart';
 
 void main() {
   group('Unit Tests', () {

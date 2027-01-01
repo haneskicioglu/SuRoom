@@ -85,7 +85,7 @@ class UserController {
     final headers = <String, String>{
       'Content-Type': 'application/json',
       'X-Firebase-AppCheck': appCheckToken,
-      if (authToken != null && authToken.isNotEmpty) 'Authorization': authToken,
+      if ( authToken.isNotEmpty) 'Authorization': authToken,
     };
     final response = await http
         .post(

@@ -358,10 +358,10 @@ class RoomDetails extends StatelessWidget {
 AppBar _roomAppBar(BuildContext context) {
   return AppBar(
     toolbarHeight: 80,
-    backgroundColor: AppColors.blue_background,
-    surfaceTintColor: AppColors.blue_background,
+    backgroundColor: AppColors.blueBackground,
+    surfaceTintColor: AppColors.blueBackground,
     systemOverlayStyle: SystemUiOverlayStyle(
-      statusBarColor: AppColors.blue_background,
+      statusBarColor: AppColors.blueBackground,
       statusBarIconBrightness:
           _d ? Brightness.light : Brightness.dark,
       statusBarBrightness:
@@ -583,7 +583,7 @@ class _RoomDetailsBodyState
         (!hasScheduleData && scheduleError == null);
 
     return Scaffold(
-      backgroundColor: AppColors.blue_background,
+      backgroundColor: AppColors.blueBackground,
       appBar: _roomAppBar(context),
 
       body: FutureBuilder<Room>(

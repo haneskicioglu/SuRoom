@@ -168,13 +168,13 @@ class _LocationScreenState extends State<LocationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.blue_background,
+      backgroundColor: AppColors.blueBackground,
       appBar: AppBar(
         toolbarHeight: 80,
-        backgroundColor: AppColors.blue_background,
-        surfaceTintColor: AppColors.blue_background,
+        backgroundColor: AppColors.blueBackground,
+        surfaceTintColor: AppColors.blueBackground,
         systemOverlayStyle: SystemUiOverlayStyle(
-          statusBarColor: AppColors.blue_background,
+          statusBarColor: AppColors.blueBackground,
           statusBarIconBrightness: _d ? Brightness.light : Brightness.dark,
           statusBarBrightness: _d ? Brightness.dark : Brightness.light,
         ),

@@ -305,7 +305,7 @@ class _ChangePasswordScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.blue_background,
+      backgroundColor: AppColors.blueBackground,
 
       appBar: AppBar(
         title: const Text('SuRoom'),
