@@ -20,14 +20,18 @@ class UserProvider extends ChangeNotifier {
   final _liveActivities = LiveActivities();
   StreamSubscription? _laUpdateSub;
   UserProvider() {
-    // Refresh on login, clear on logout
+
     _initLiveActivities();
+    var wasSignedIn = false;
     _authSub = FirebaseAuth.instance.authStateChanges().listen(
           (user) async {
         refresh();
         if (user != null) {
+          wasSignedIn = true;
           _registerFCM();
-        } else {
+        } else if (wasSignedIn) {
+
+          wasSignedIn = false;
           await ScheduleService.clearAll();
           await RoomCache.clear();
           debugPrint('Local cache cleared');
