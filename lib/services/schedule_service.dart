@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -13,7 +15,11 @@ class ScheduleService {
   static const Duration _cacheTime = Duration(minutes: 30);
 
   static final Map<String, (DateTime, List<Schedule>)>
-      _memory = {};
+  _memory = {};
+
+  // Kutu zaten açıksa Hive aynı kutuyu döndürür
+  static Future<Box<String>> _box() =>
+      Hive.openBox<String>('schedules');
 
   static String _dateStr(DateTime date) {
     return '${date.year.toString().padLeft(4, '0')}-'
@@ -22,18 +28,21 @@ class ScheduleService {
   }
 
   static String _cacheKey(
-    String buildingCode,
-    String roomCode,
-    DateTime date,
-  ) {
+      String buildingCode,
+      String roomCode,
+      DateTime date,
+      ) {
     final uid = FirebaseAuth.instance.currentUser?.uid;
 
-    return jsonEncode([
-      uid,
-      buildingCode,
-      roomCode,
-      _dateStr(date),
-    ]);
+    // Hive anahtarları yalnızca ASCII olabilir
+    return Uri.encodeComponent(
+      jsonEncode([
+        uid,
+        buildingCode,
+        roomCode,
+        _dateStr(date),
+      ]),
+    );
   }
 
   static Future<void> clearRoomCache({
@@ -49,13 +58,30 @@ class ScheduleService {
 
     _memory.remove(key);
 
-    final prefs = await SharedPreferences.getInstance();
-
-    await prefs.remove('schedule_$key');
+    await (await _box()).delete(key);
   }
 
   static void clearMemory() {
     _memory.clear();
+  }
+
+  /// Çıkışta ve hesap silmede çağrılır.
+  static Future<void> clearAll() async {
+    _memory.clear();
+
+    await (await _box()).clear();
+
+    // Eski sürümün SharedPreferences kayıtlarını da temizle
+    final prefs = await SharedPreferences.getInstance();
+
+    final oldKeys = prefs
+        .getKeys()
+        .where((key) => key.startsWith('schedule_'))
+        .toList();
+
+    for (final key in oldKeys) {
+      await prefs.remove(key);
+    }
   }
 
   static Future<List<Schedule>> fetchSchedules({
@@ -64,8 +90,6 @@ class ScheduleService {
     required DateTime date,
     bool forceRefresh = false,
   }) async {
-    final day = _dateStr(date);
-
     final key = _cacheKey(
       buildingCode,
       roomCode,
@@ -74,57 +98,92 @@ class ScheduleService {
 
     final now = DateTime.now();
 
-    if (forceRefresh) {
-      await clearRoomCache(
-        buildingCode: buildingCode,
-        roomCode: roomCode,
-        date: date,
-      );
-    }
-
     final memory = _memory[key];
 
-    if (memory != null &&
+    if (!forceRefresh &&
+        memory != null &&
         now.difference(memory.$1) < _cacheTime) {
       return memory.$2;
     }
 
-    final prefs = await SharedPreferences.getInstance();
+    final box = await _box();
 
-    final saved = prefs.getString('schedule_$key');
+    final saved = _decodeSaved(box.get(key));
 
-    if (saved != null) {
-      try {
-        final data =
-            jsonDecode(saved) as Map<String, dynamic>;
+    if (!forceRefresh &&
+        saved != null &&
+        now.difference(saved.$1) < _cacheTime) {
+      _memory[key] = saved;
 
-        final time = DateTime.parse(
-          data['time'] as String,
-        );
-
-        if (now.difference(time) < _cacheTime) {
-          final list = (data['items'] as List)
-              .map(
-                (item) => Schedule.fromJson(
-                  item as Map<String, dynamic>,
-                ),
-              )
-              .toList();
-
-          _memory[key] = (time, list);
-
-          return list;
-        }
-      } catch (_) {
-        await prefs.remove('schedule_$key');
-      }
+      return saved.$2;
     }
 
+    final List<Schedule> schedules;
+
+    try {
+      schedules = await _fetchRemote(
+        buildingCode,
+        roomCode,
+        _dateStr(date),
+      );
+    } catch (e) {
+      // İstek başarısız: süresi geçmiş olsa da kayıtlı programı göster
+      if (saved == null) rethrow;
+
+      debugPrint('Schedule from Hive: $buildingCode $roomCode');
+
+      return saved.$2;
+    }
+
+    _memory[key] = (now, schedules);
+
+    try {
+      await box.put(
+        key,
+        jsonEncode({
+          'time': now.toIso8601String(),
+          'items': schedules
+              .map((schedule) => schedule.toJson())
+              .toList(),
+        }),
+      );
+    } catch (e) {
+      debugPrint('SCHEDULE CACHE ERROR $e');
+    }
+
+    return schedules;
+  }
+
+  static (DateTime, List<Schedule>)? _decodeSaved(String? saved) {
+    if (saved == null) return null;
+
+    try {
+      final data = jsonDecode(saved) as Map<String, dynamic>;
+
+      final list = (data['items'] as List)
+          .map(
+            (item) => Schedule.fromJson(
+          item as Map<String, dynamic>,
+        ),
+      )
+          .toList();
+
+      return (DateTime.parse(data['time'] as String), list);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<List<Schedule>> _fetchRemote(
+      String buildingCode,
+      String roomCode,
+      String day,
+      ) async {
     final url = Uri.parse(
       '$_host/schedule/'
-      '${Uri.encodeComponent(buildingCode)}/'
-      '${Uri.encodeComponent(Uri.encodeComponent(roomCode))}/'
-      '$day',
+          '${Uri.encodeComponent(buildingCode)}/'
+          '${Uri.encodeComponent(Uri.encodeComponent(roomCode))}/'
+          '$day',
     );
 
     final token = await FirebaseAuth
@@ -141,7 +200,7 @@ class ScheduleService {
     if (response.statusCode != 200) {
       throw Exception(
         'Schedules could not be loaded: '
-        '${response.statusCode}',
+            '${response.statusCode}',
       );
     }
 
@@ -155,7 +214,7 @@ class ScheduleService {
       raw = decoded;
     } else if (decoded is Map) {
       raw = decoded.values.firstWhere(
-        (value) => value is List,
+            (value) => value is List,
         orElse: () => throw const FormatException(
           'Schedule list could not be found.',
         ),
@@ -166,26 +225,12 @@ class ScheduleService {
       );
     }
 
-    final schedules = raw
+    return raw
         .map(
           (item) => Schedule.fromJson(
-            item as Map<String, dynamic>,
-          ),
-        )
+        item as Map<String, dynamic>,
+      ),
+    )
         .toList();
-
-    _memory[key] = (now, schedules);
-
-    await prefs.setString(
-      'schedule_$key',
-      jsonEncode({
-        'time': now.toIso8601String(),
-        'items': schedules
-            .map((schedule) => schedule.toJson())
-            .toList(),
-      }),
-    );
-
-    return schedules;
   }
 }

@@ -4,12 +4,16 @@ import 'package:http/http.dart' as http;
 
 import '../models/room.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'room_cache.dart';
 
 class RoomService {
   static const String _host = 'https://suroom.youcantdrop.com/api';
   static const _cacheTime = Duration(seconds: 1);
   static int _generation = 0;
   static (DateTime, List<Room>, String?)? _memory;
+
+  /// Son oda isteğinde sunucuya ulaşılamadıysa true.
+  static bool offline = false;
 
   static void invalidateRooms() {
     _generation++;
@@ -27,17 +31,31 @@ class RoomService {
     }
 
     final url = Uri.parse('$_host/search');
-    final token = await FirebaseAuth.instance.currentUser?.getIdToken();
-    debugPrint('Fetching rooms from $url');
-    final response = await http.get(
-      url,
-      headers: {if (token != null) 'Authorization': token},
-    ).timeout(const Duration(seconds: 15));
+    final http.Response response;
+    try {
+      final token = await FirebaseAuth.instance.currentUser?.getIdToken();
+      debugPrint('Fetching rooms from $url');
+      response = await http.get(
+        url,
+        headers: {if (token != null) 'Authorization': token},
+      ).timeout(const Duration(seconds: 15));
+      if (response.statusCode >= 500) {
+        throw Exception('Server error: ${response.statusCode}');
+      }
+    } catch (e) {
+      // Sunucuya ulaşılamadı: telefondaki kopyayı kullan
+      offline = true;
+      final saved = RoomCache.read();
+      if (saved.isEmpty) rethrow;
+      debugPrint('Offline: ${saved.length} rooms loaded from Hive');
+      return saved.map(Room.fromJson).toList();
+    }
+
+    offline = false;
 
     if (response.statusCode != 200) {
       throw Exception(
-          'Rooms could not be loaded: ${response.statusCode}\nBody: ${response
-              .body}');
+          'Rooms could not be loaded: ${response.statusCode}\nBody: ${response.body}');
     }
 
     final decoded = jsonDecode(utf8.decode(response.bodyBytes));
@@ -55,6 +73,20 @@ class RoomService {
         .map((item) => Room.fromJson(item as Map<String, dynamic>))
         .toList();
 
+    // Anlık ve kişiye özel alanlar telefona yazılmaz
+    try {
+      await RoomCache.save(raw.map((item) {
+        return {...item as Map<String, dynamic>}
+          ..remove('availability')
+          ..remove('currentEvent')
+          ..remove('until')
+          ..remove('schedule');
+      }).toList());
+      debugPrint('${rooms.length} rooms saved to Hive');
+    } catch (e) {
+      debugPrint('ROOM CACHE ERROR $e');
+    }
+
     if (generation == _generation &&
         uid == FirebaseAuth.instance.currentUser?.uid) {
       _memory = (now, rooms, uid);
@@ -62,19 +94,33 @@ class RoomService {
     return rooms;
   }
 
-
   static Future<Room> fetchRoomDetail(String building, String code) async {
     final url = Uri.parse(
         '$_host/room/${Uri.encodeComponent(building)}/${Uri.encodeComponent(Uri.encodeComponent(code))}');
-    final token = await FirebaseAuth.instance.currentUser?.getIdToken();
-    final response = await http.get(url,
-      headers: {'Authorization': ?token},
-    ).timeout(const Duration(seconds: 15));
+    final http.Response response;
+    try {
+      final token = await FirebaseAuth.instance.currentUser?.getIdToken();
+      response = await http.get(
+        url,
+        headers: {'Authorization': ?token},
+      ).timeout(const Duration(seconds: 15));
+      if (response.statusCode >= 500) {
+        throw Exception('Server error: ${response.statusCode}');
+      }
+    } catch (e) {
+      // Sunucuya ulaşılamadı: odayı telefondaki listeden bul
+      for (final item in RoomCache.read()) {
+        if (item['building'] == building && item['code'] == code) {
+          debugPrint('Offline: $building $code loaded from Hive');
+          return Room.fromJson(item);
+        }
+      }
+      rethrow;
+    }
 
     if (response.statusCode != 200) {
       throw Exception(
-          'Room could not be loaded: ${response.statusCode}\nBody: ${response
-              .body}');
+          'Room could not be loaded: ${response.statusCode}\nBody: ${response.body}');
     }
 
     final decoded = jsonDecode(utf8.decode(response.bodyBytes));

@@ -49,6 +49,10 @@ import 'providers/event_provider.dart';
 import 'providers/notification_provider.dart';
 import 'models/app_notification.dart';
 
+import 'services/room_cache.dart';
+
+import 'widgets/offline_banner.dart';
+
 @pragma('vm:entry-point')
 Future<void> _onBackgroundMessage(RemoteMessage message) async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
@@ -57,6 +61,8 @@ Future<void> _onBackgroundMessage(RemoteMessage message) async {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await RoomCache.init();
+
 
   // Initialize Firebase
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
@@ -75,7 +81,14 @@ Future<void> main() async {
   final user = await FirebaseAuth.instance.authStateChanges().first;
 
 
-  await FirebaseAuth.instance.currentUser?.reload();
+
+  try {
+    await FirebaseAuth.instance.currentUser
+        ?.reload()
+        .timeout(const Duration(seconds: 5));
+  } catch (e) {
+    debugPrint('User reload skipped: $e');
+  }
 
 
   final notificationProvider = NotificationProvider();
@@ -201,6 +214,7 @@ class _SuRoomAppState extends State<SuRoomApp> {
       navigatorKey: _navigatorKey,
       title: 'SuRoom',
       debugShowCheckedModeBanner: false,
+      builder: (context, child) => OfflineBanner(child: child!),
 
       theme: ThemeData(
         colorSchemeSeed: AppColors.green,

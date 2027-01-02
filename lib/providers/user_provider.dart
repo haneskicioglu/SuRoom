@@ -12,6 +12,7 @@ import 'package:http/http.dart' as http;
 import '../models/room.dart';
 
 import '../services/schedule_service.dart';
+import '../services/room_cache.dart';
 
 class UserProvider extends ChangeNotifier {
   static const String _api = 'https://suroom.youcantdrop.com/api';
@@ -22,12 +23,16 @@ class UserProvider extends ChangeNotifier {
     // Refresh on login, clear on logout
     _initLiveActivities();
     _authSub = FirebaseAuth.instance.authStateChanges().listen(
-      (user) {
+          (user) async {
         refresh();
         if (user != null) {
           _registerFCM();
+        } else {
+          await ScheduleService.clearAll();
+          await RoomCache.clear();
+          debugPrint('Local cache cleared');
         }
-      }
+      },
     );
   }
   Future<void> _initLiveActivities() async {
@@ -232,7 +237,7 @@ class UserProvider extends ChangeNotifier {
       _myClaim = await _loadClaimRoom(_claim, token);
     } catch (e) {
       print('USER-PROVIDER: error=$e');
-      _error = '$e';
+      _error = 'Could not connect. Check your internet connection.';
     } finally {
       _loading = false;
       notifyListeners();
