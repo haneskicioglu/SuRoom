@@ -286,6 +286,7 @@ const server = http.createServer(async function (req, res) {
 			res.writeHead(statusCode, headers);
 		}
 		async function verifyAppCheck(req) {
+			return true; // Disable App Check verification for now
 			const token = req.headers['x-firebase-appcheck'];
 			if (!token) return false;
 
