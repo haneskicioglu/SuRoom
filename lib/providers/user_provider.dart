@@ -345,10 +345,22 @@ class UserProvider extends ChangeNotifier {
         date: DateTime.now(),
       );
 
+  String _actionError(Object e) {
+    if (e is TimeoutException) {
+      return 'The server did not respond. Check your claim before trying again.';
+    }
+    if (e is http.ClientException || e is FirebaseAuthException) {
+      return 'You need an internet connection to claim or release a room.';
+    }
+    return 'Something went wrong: $e';
+  }
+
   Future<String?> claim(Room room, Map<String, dynamic> fields) async {
-    final token = await FirebaseAuth.instance.currentUser?.getIdToken();
-    if (token == null) return 'You are not signed in';
     try {
+      final token = await FirebaseAuth.instance.currentUser
+          ?.getIdToken()
+          .timeout(const Duration(seconds: 10));
+      if (token == null) return 'You are not signed in';
       final res = await http.post(
         Uri.parse('$_api/claimroom'),
         headers: {'Content-Type': 'application/json', 'Authorization': token},
@@ -357,7 +369,7 @@ class UserProvider extends ChangeNotifier {
           'room': room.code,
           ...fields,
         }),
-      );
+      ).timeout(const Duration(seconds: 15));
       print('CLAIM: status=${res.statusCode} body=${res.body}');
       if (res.statusCode == 200) {
         await _clearScheduleCache(room.building, room.code);
@@ -383,18 +395,17 @@ class UserProvider extends ChangeNotifier {
       }
       return _errorOf(res);
     } catch (e) {
-      return 'Connection error: $e';
+      return _actionError(e);
     }
   }
 
   Future<String?> release() async {
-    final user = FirebaseAuth.instance.currentUser;
-    final token = await user?.getIdToken();
-    if (token == null) return 'You are not signed in';
     final released = _myClaim;
-    final building = _claim?['building'] ?? released?.building;
-    final room = _claim?['room'] ?? released?.code;
     try {
+      final token = await FirebaseAuth.instance.currentUser
+          ?.getIdToken()
+          .timeout(const Duration(seconds: 10));
+      if (token == null) return 'You are not signed in';
       final res = await http.delete(
         Uri.parse('$_api/claimroom'),
         headers: {
@@ -402,7 +413,7 @@ class UserProvider extends ChangeNotifier {
           if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS)
             'X-SuRoom-Live-Activity': 'true',
         },
-      );
+      ).timeout(const Duration(seconds: 15));
       print('RELEASE: status=${res.statusCode}');
       if (res.statusCode == 200) {
         if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
@@ -417,7 +428,7 @@ class UserProvider extends ChangeNotifier {
       }
       return _errorOf(res);
     } catch (e) {
-      return 'Connection error: $e';
+      return _actionError(e);
     }
   }
 

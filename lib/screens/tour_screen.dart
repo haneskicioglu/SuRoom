@@ -13,6 +13,7 @@ class WebPageScreen extends StatefulWidget {
 class _WebPageScreenState extends State<WebPageScreen> {
   late final WebViewController _controller;
   bool _isLoading = true;
+  bool _isOffline = false; // offline
   bool _isInitialized = false;
   String _title = '';
 
@@ -26,6 +27,18 @@ class _WebPageScreenState extends State<WebPageScreen> {
           onPageFinished: (_) {
             if (mounted) {
               setState(() => _isLoading = false);
+            }
+          },
+          // offline: the page itself could not be opened
+          onWebResourceError: (error) {
+            if (error.isForMainFrame == false || error.errorCode == -999) {
+              return;
+            }
+            if (mounted) {
+              setState(() {
+                _isLoading = false;
+                _isOffline = true;
+              });
             }
           },
         ),
@@ -83,6 +96,19 @@ class _WebPageScreenState extends State<WebPageScreen> {
           if (_isLoading)
             const Center(
               child: CircularProgressIndicator(),
+            ),
+          // offline
+          if (_isOffline)
+            Container(
+              color: AppColors.blueBackground,
+              alignment: Alignment.center,
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                'You are offline.\n'
+                    'The virtual tour cannot be opened without an internet connection.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 16, color: AppColors.dark),
+              ),
             ),
         ],
       ),

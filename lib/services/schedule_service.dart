@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/schedule.dart';
 
+import '../models/room.dart';
 class ScheduleService {
   static const String _host =
       'https://suroom.youcantdrop.com/api';
@@ -17,7 +18,7 @@ class ScheduleService {
   static final Map<String, (DateTime, List<Schedule>)>
   _memory = {};
 
-  // Kutu zaten açıksa Hive aynı kutuyu döndürür
+
   static Future<Box<String>> _box() =>
       Hive.openBox<String>('schedules');
 
@@ -34,7 +35,7 @@ class ScheduleService {
       ) {
     final uid = FirebaseAuth.instance.currentUser?.uid;
 
-    // Hive anahtarları yalnızca ASCII olabilir
+
     return Uri.encodeComponent(
       jsonEncode([
         uid,
@@ -60,18 +61,57 @@ class ScheduleService {
 
     await (await _box()).delete(key);
   }
+  static int _prefetchRun = 0;
 
+  /// Bütün odaların bugünkü programını arka planda telefona kaydeder.
+  static Future<void> prefetchToday(List<Room> rooms) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+
+    final run = ++_prefetchRun;
+    final today = DateTime.now();
+    var count = 0;
+
+    Future<bool> loadOne(Room room) async {
+      try {
+        await fetchSchedules(
+          buildingCode: room.building,
+          roomCode: room.code,
+          date: today,
+        );
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    for (var i = 0; i < rooms.length; i += 4) {
+
+      if (run != _prefetchRun ||
+          uid != FirebaseAuth.instance.currentUser?.uid) {
+        return;
+      }
+
+      final results =
+      await Future.wait(rooms.skip(i).take(4).map(loadOne));
+      count += results.where((ok) => ok).length;
+
+      if (results.every((ok) => !ok)) break;
+    }
+
+    debugPrint('Schedules ready offline: $count of ${rooms.length}');
+  }
   static void clearMemory() {
     _memory.clear();
   }
 
-  /// Çıkışta ve hesap silmede çağrılır.
+
   static Future<void> clearAll() async {
     _memory.clear();
 
     await (await _box()).clear();
 
-    // Eski sürümün SharedPreferences kayıtlarını da temizle
+
     final prefs = await SharedPreferences.getInstance();
 
     final oldKeys = prefs
@@ -127,7 +167,6 @@ class ScheduleService {
         _dateStr(date),
       );
     } catch (e) {
-      // İstek başarısız: süresi geçmiş olsa da kayıtlı programı göster
       if (saved == null) rethrow;
 
       debugPrint('Schedule from Hive: $buildingCode $roomCode');

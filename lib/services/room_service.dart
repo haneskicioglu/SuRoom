@@ -12,7 +12,6 @@ class RoomService {
   static int _generation = 0;
   static (DateTime, List<Room>, String?)? _memory;
 
-  /// Son oda isteğinde sunucuya ulaşılamadıysa true.
   static bool offline = false;
 
   static void invalidateRooms() {
@@ -43,7 +42,6 @@ class RoomService {
         throw Exception('Server error: ${response.statusCode}');
       }
     } catch (e) {
-      // Sunucuya ulaşılamadı: telefondaki kopyayı kullan
       offline = true;
       final saved = RoomCache.read();
       if (saved.isEmpty) rethrow;
@@ -73,15 +71,9 @@ class RoomService {
         .map((item) => Room.fromJson(item as Map<String, dynamic>))
         .toList();
 
-    // Anlık ve kişiye özel alanlar telefona yazılmaz
+
     try {
-      await RoomCache.save(raw.map((item) {
-        return {...item as Map<String, dynamic>}
-          ..remove('availability')
-          ..remove('currentEvent')
-          ..remove('until')
-          ..remove('schedule');
-      }).toList());
+      await RoomCache.save(raw);
       debugPrint('${rooms.length} rooms saved to Hive');
     } catch (e) {
       debugPrint('ROOM CACHE ERROR $e');
@@ -108,7 +100,6 @@ class RoomService {
         throw Exception('Server error: ${response.statusCode}');
       }
     } catch (e) {
-      // Sunucuya ulaşılamadı: odayı telefondaki listeden bul
       for (final item in RoomCache.read()) {
         if (item['building'] == building && item['code'] == code) {
           debugPrint('Offline: $building $code loaded from Hive');

@@ -7,6 +7,8 @@ import '../services/room_cache.dart';
 import '../services/room_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../services/schedule_service.dart';
+
 class RoomProvider extends ChangeNotifier {
   static const _retryDelay = Duration(seconds: 15);
 
@@ -74,6 +76,7 @@ class RoomProvider extends ChangeNotifier {
         _rooms = result;
       }
       _loaded = true;
+      if (!RoomService.offline) unawaited(ScheduleService.prefetchToday(_rooms));
       _error = null;
     } catch (e) {
       if (!silent) _error = '$e';
