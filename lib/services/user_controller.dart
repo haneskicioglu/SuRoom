@@ -78,10 +78,10 @@ class UserController {
     if (authToken == null || authToken.isEmpty) {
       throw StateError('Firebase did not provide an ID token.');
     }
-    final appCheckToken = await FirebaseAppCheck.instance.getToken();
-    if (appCheckToken == null || appCheckToken.isEmpty) {
-      throw StateError('Firebase App Check did not provide a token.');
-    }
+    String appCheckToken = '';
+    try {
+      appCheckToken = await FirebaseAppCheck.instance.getToken() ?? '';
+    } catch (e) {}
     final headers = <String, String>{
       'Content-Type': 'application/json',
       'X-Firebase-AppCheck': appCheckToken,

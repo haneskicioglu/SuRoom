@@ -26,7 +26,10 @@ class _DeleteAccountState extends State<DeleteAccount> {
       if (user == null) throw StateError('You are not signed in.');
 
       final idToken = await user.getIdToken();
-      final appCheckToken = await FirebaseAppCheck.instance.getToken();
+      String appCheckToken = '';
+      try {
+        appCheckToken = await FirebaseAppCheck.instance.getToken() ?? '';
+      } catch (e) {}
 
       if (idToken == null || appCheckToken == null) {
         throw StateError('Could not get the required security tokens.');

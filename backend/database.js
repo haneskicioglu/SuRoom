@@ -1172,11 +1172,18 @@ async function findLiveTokens(email, type) {
   return rows.map(r => r.token);
 }
 module.exports.findLiveTokens = findLiveTokens;
-async function deleteLiveTokenByActivity(email, activityId) {
-  await pool.promise().execute(
-    'DELETE FROM fcmlive WHERE email = ? AND activityId = ?',
-    [email, activityId]
-  );
+async function deleteLiveTokenByActivity(email, activityId, type = null) {
+  if (type) {
+    await pool.promise().execute(
+      'DELETE FROM fcmlive WHERE email = ? AND activityId = ? AND type = ?',
+      [email, activityId, type]
+    );
+  } else {
+    await pool.promise().execute(
+      'DELETE FROM fcmlive WHERE email = ? AND activityId = ?',
+      [email, activityId]
+    );
+  }
 }
 module.exports.deleteLiveTokenByActivity = deleteLiveTokenByActivity;
 async function deleteLiveToken(token) {
@@ -1212,6 +1219,17 @@ async function getClaim(building, room) {
   }
 }
 module.exports.getClaim = getClaim;
+async function getAllClaims() {
+  try {
+    const [rows] = await pool.promise().execute('SELECT * FROM claim');
+    return rows;
+  }
+  catch (error) {
+    console.error("DATABASE > Error fetching claim:", error);
+    throw error;
+  }
+}
+module.exports.getAllClaims = getAllClaims;
 async function getClaimsForRooms(rooms, user, building, capacity) {
   try {
     const conditions = [];

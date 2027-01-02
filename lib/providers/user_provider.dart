@@ -19,6 +19,8 @@ class UserProvider extends ChangeNotifier {
   static const String _appGroupId = 'group.com.youcantdrop.suroom';
   final _liveActivities = LiveActivities();
   StreamSubscription? _laUpdateSub;
+  StreamSubscription<String>? _laStartSub;
+  String? _pushToStartToken;
   UserProvider() {
 
     _initLiveActivities();
@@ -29,6 +31,9 @@ class UserProvider extends ChangeNotifier {
         if (user != null) {
           wasSignedIn = true;
           _registerFCM();
+          if (_pushToStartToken != null) {
+            syncLiveActivityToken(token: _pushToStartToken!, type: 'start');
+          }
         } else if (wasSignedIn) {
 
           wasSignedIn = false;
@@ -57,6 +62,12 @@ class UserProvider extends ChangeNotifier {
         ended: (activity) => deleteLiveActivityToken(activity.activityId),
       );
     });
+    _laStartSub = _liveActivities.pushToStartTokenUpdateStream.listen((token) {
+      if (token.isNotEmpty) {
+        _pushToStartToken = token;
+        syncLiveActivityToken(token: token, type: 'start');
+      }
+    });
   }
   Future<void> syncLiveActivityToken({
     required String token,
@@ -65,7 +76,10 @@ class UserProvider extends ChangeNotifier {
   }) async {
     final user = FirebaseAuth.instance.currentUser;
     final idToken = await user?.getIdToken();
-    final appCheckToken = await FirebaseAppCheck.instance.getToken();
+    String appCheckToken = '';
+      try {
+        appCheckToken = await FirebaseAppCheck.instance.getToken() ?? '';
+      } catch (e) {}
     if (user == null || idToken == null || appCheckToken == null) return;
     try {
       await http.post(
@@ -90,7 +104,10 @@ class UserProvider extends ChangeNotifier {
     final idToken = await FirebaseAuth.instance.currentUser?.getIdToken();
     if (idToken == null) return;
     try {
-      final appCheckToken = await FirebaseAppCheck.instance.getToken();
+      String appCheckToken = '';
+      try {
+        appCheckToken = await FirebaseAppCheck.instance.getToken() ?? '';
+      } catch (e) {}
       if (appCheckToken == null) return;
       await http.delete(
         Uri.parse('$_api/fcmlive'),
@@ -99,7 +116,7 @@ class UserProvider extends ChangeNotifier {
           'x-firebase-appcheck': appCheckToken,
           'Authorization': idToken,
         },
-        body: jsonEncode({'activityId': activityId}),
+        body: jsonEncode({'activityId': activityId, 'type': 'update'}),
       );
     } catch (e) {
       print('USER-PROVIDER: live activity delete error=$e');
@@ -121,12 +138,15 @@ class UserProvider extends ChangeNotifier {
     final lastUid = prefs.getString('last_fcm_uid');
     if (lastToken == newToken && lastUid == userId) return;
     try {
-      String? appCheckToken = await FirebaseAppCheck.instance.getToken();
+      String appCheckToken = '';
+      try {
+        appCheckToken = await FirebaseAppCheck.instance.getToken() ?? '';
+      } catch (e) {}
       final res = await http.post(
         Uri.parse('$_api/fcm'),
         headers: {
           'Content-Type': 'application/json',
-          'x-firebase-appcheck': appCheckToken!,
+          'x-firebase-appcheck': appCheckToken,
           'Authorization': idToken,
         },
         body: jsonEncode({
@@ -379,22 +399,6 @@ class UserProvider extends ChangeNotifier {
         await _clearScheduleCache(room.building, room.code);
         _revision++;
         await refresh();
-        if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
-          final until = DateTime.tryParse(_claim?['until']?.toString() ?? '');
-          final id = '${FirebaseAuth.instance.currentUser?.email?.split('@').first}-${room.building} ${room.code}';
-          await _liveActivities.endAllActivities();
-          await _liveActivities.createActivity(
-            id,
-            {
-              'title': '${room.building} ${room.code} claimed',
-              'body': 'Your location is being used.',
-              'color': '#8B7B4E',
-              'icon': 'antenna.radiowaves.left.and.right',
-              if (until != null) 'endsAt': until.millisecondsSinceEpoch / 1000,
-            },
-            relevanceScore: 100,
-          );
-        }
         return null;
       }
       return _errorOf(res);
@@ -440,6 +444,7 @@ class UserProvider extends ChangeNotifier {
   void dispose() {
     _authSub?.cancel();
     _laUpdateSub?.cancel();
+    _laStartSub?.cancel();
     super.dispose();
   }
 }

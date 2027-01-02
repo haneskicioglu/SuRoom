@@ -20,6 +20,7 @@ const { getAuth } = require('firebase-admin/auth');
 admin.initializeApp({ credential: admin.cert(config.firebase) });
 
 const uploadEndpoints = [];
+const claimCheckupTimestamps = {};
 let currentVersion = null;
 
 function execute(command, options = {}) {
@@ -140,14 +141,20 @@ async function sendPush(target, data, returnResponse) {
 			});
 			sent += multicastRes.successCount;
 			failed += multicastRes.failureCount;
+			multicastRes.responses.forEach((resp, idx) => {
+				if (!resp.success) {
+					console.error('FCM fail:', multicastTokens[idx], resp.error?.code, resp.error?.message);
+				}
+			});
 		}
 		if (isLive && data.action === "update" && iosFcmTokens.length === 0) {
 			console.warn("SUROOM-BACKEND > Live Activity update skipped: no iOS FCM registration");
 		}
-		if (isLive && data.action !== "create" && iosFcmTokens.length > 0) {
+		if (isLive && iosFcmTokens.length > 0) {
 			const eventMap = { create: "start", update: "update", delete: "end" };
 			const event = eventMap[data.action] || "update";
 			const tokenType = event === "start" ? "start" : "update";
+			console.log(email, tokenType);
 			const liveTokens = await database.findLiveTokens(email, tokenType);
 			if (event === "update" && liveTokens.length === 0) {
 				console.warn("SUROOM-BACKEND > Live Activity update skipped: no ActivityKit update token");
@@ -165,6 +172,7 @@ async function sendPush(target, data, returnResponse) {
 					? { color: data.color.trim() }
 					: {}),
 			};
+			console.log(liveTokens);
 			for (const liveActivityToken of liveTokens) {
 				try {
 					await getMessaging().send({
@@ -185,7 +193,7 @@ async function sendPush(target, data, returnResponse) {
 									...(event === "start" ? {
 										"input-push-token": 1,
 										"attributes-type": "LiveActivitiesAppAttributes",
-										attributes: { id: data.id },
+										attributes: { id: crypto.randomUUID() },
 										alert: { title: data.title, body: data.body },
 									} : {}), ...(event === "end" ? { "dismissal-date": nowSec } : {}),
 								},
@@ -200,6 +208,7 @@ async function sendPush(target, data, returnResponse) {
 				}
 			}
 		}
+		console.log({ sent, failed });
 		if (!returnResponse) {
 			return { sent, failed };
 		}
@@ -650,13 +659,13 @@ const server = http.createServer(async function (req, res) {
 							id: claimToken,
 							title: `${body.data.building} ${body.data.room} claimed`,
 							live: "true",
-							body: "Your location is being used.",
+							body: "Initializing Claim...",
 							chip: `${body.data.building} ${body.data.room}`,
-							color: "#8B7B4E",
+							color: "#E2CE98",
 							icon: "antenna.radiowaves.left.and.right",
 							...(body.data.until ? { endsAt: body.data.until.getTime().toString() } : {}),
 						});
-						console.log(notifyResult);
+						claimCheckupTimestamps[claimToken] = new Date().getTime() + 1000 * 60 * 1;
 						return returnResponse(200, {}, { e: "Room claimed successfully" });
 					}
 					catch (error) {
@@ -668,12 +677,14 @@ const server = http.createServer(async function (req, res) {
 					if (userRecord.claim === null) return returnResponse(403, {}, { e: "You have not claimed any room." });
 					try {
 						const releaseResult = await database.releaseRoom(user.email);
+						const claimToken = user.email.split("@")[0] + "-" + releaseResult.building + " " + releaseResult.room;
 						const notifyResult = await sendPush(user.email, {
 							action: "delete",
-							id: user.email.split("@")[0] + "-" + releaseResult.building + " " + releaseResult.room,
+							id: claimToken,
 							live: "true",
 						});
 						console.log(notifyResult);
+						if (claimCheckupTimestamps[claimToken]) delete claimCheckupTimestamps[claimToken];
 						return returnResponse(200, {}, { e: "Room released successfully" });
 					}
 					catch (error) {
@@ -743,17 +754,19 @@ const server = http.createServer(async function (req, res) {
 					else if (!isInsideCampus) notify = "You are outside the campus boundary";
 					else if (!possibleBuildings.map(b => b.building).includes(activeClaim.building)) notify = "You are outside the building of the claimed room";
 					console.log("whereami > User:", user.email, "Claimed room:", activeClaim.building + " " + activeClaim.room, "Possible rooms:", possibleRooms.map(r => r.building + " " + r.code).join(", "), notify);
+					const claimToken = user.email.split("@")[0] + "-" + activeClaim.building + " " + activeClaim.room;
 					const notifyResult = await sendPush(user.email, {
 						action: "update",
-						id: user.email.split("@")[0] + "-" + activeClaim.building + " " + activeClaim.room,
+						id: claimToken,
 						title: `${activeClaim.building} ${activeClaim.room} claimed`,
 						live: "true",
 						body: notify + "\nUpdated: " + now.toDateString() + " " + now.toTimeString(),
 						chip: `${activeClaim.building} ${activeClaim.room}`,
-						color: "#8B7B4E",
+						color: "#E2CE98",
 						icon: "antenna.radiowaves.left.and.right",
 						...(userClaim.until ? { endsAt: new Date(userClaim.until).getTime().toString() } : {}),
 					});
+					claimCheckupTimestamps[claimToken] = new Date().getTime() + 1000 * 60 * 1;
 				}
 				if (!isInsideCampus) return returnResponse(200, {}, { e: "You are outside the campus boundary", inCampus: false, claim: activeClaim, possibleBuildings: [], possibleRooms: [] });
 				if (possibleBuildings.length === 0) {
@@ -800,11 +813,12 @@ const server = http.createServer(async function (req, res) {
 				}
 				else if (req.method === "DELETE") {
 					const activityId = typeof body.data?.activityId === "string" ? body.data.activityId.trim() : "";
+					const type = ["start", "update"].includes(body.data?.type) ? body.data.type : "update";
 					if (!body.exists || !body.json || !activityId) {
 						return returnResponse(400, {}, { e: "Invalid request body" });
 					}
-					console.log("Live activity token deleted for user:", user.email, "Activity ID:", activityId);
-					await database.deleteLiveTokenByActivity(user.email, activityId);
+					console.log("Live activity token deleted for user:", user.email, "Activity ID:", activityId, "Type:", type);
+					await database.deleteLiveTokenByActivity(user.email, activityId, type);
 					return returnResponse(200, {}, { e: "Live Activity token deleted" });
 				}
 				else {
@@ -929,6 +943,7 @@ async function loop() {
 	if (!lastUpdates.events) lastUpdates.events = 1;
 	if (!lastUpdates.clubs) lastUpdates.clubs = 1;
 	if (!lastUpdates.clubMembers) lastUpdates.clubMembers = 1;
+	lastUpdates.claimCheckup = 1;
 	while (true) {
 		await delay(1000);
 		const rightNow = new Date().getTime();
@@ -948,5 +963,76 @@ async function loop() {
 			await database.fetchClubMembers();
 			lastUpdates.clubMembers = rightNow;
 		}
+		if (rightNow - lastUpdates.claimCheckup > 1000 * 60) {
+			lastUpdates.claimCheckup = rightNow;
+			checkAllClaims(rightNow);
+		}
 	}
 }
+async function checkAllClaims(rightNow) {
+	for (const [key, value] of Object.entries(claimCheckupTimestamps)) {
+		if (rightNow - value > 0) {
+			console.log("CHECK CLAIM > Claim checkup for", key, "has not been updated for more than", (rightNow - value) / 1000, "seconds.");
+			claimCheckupTimestamps[key] = rightNow + 1000 * 60 * 15;
+			const claim = await database.getClaim(key.split("-")[1].split(" ")[0], key.split("-")[1].split(" ")[1]);
+			if (!claim) {
+				console.log("CHECK CLAIM > Claim not found for", key, ". Removing from claimCheckupTimestamps.");
+				delete claimCheckupTimestamps[key];
+				continue;
+			}
+			const user = claim.user;
+			if (claim.lastConfirmed && new Date(claim.lastConfirmed).getTime() + 1000 * 60 * 15 > rightNow) {
+				await sendPush(user, {
+					action: "create",
+					id: key,
+					title: `Unable to confirm claim`,
+					live: "true",
+					body: "Please keep the app open to confirm your claim. Your claim will be released if you do not confirm it.",
+					chip: `${claim.building} ${claim.room}`,
+					color: "#da8c8c",
+					icon: "antenna.radiowaves.left.and.right.slash",
+					endsAt: new Date(rightNow + 1000 * 60 * 15).getTime().toString(),
+				});
+			}
+			else {
+				console.log("CHECK CLAIM > Claim checkup for", key, "is overdue.");
+				try {
+					const releaseResult = await database.releaseRoom(user);
+				}
+				catch (error) {
+					console.error("SUROOM-BACKEND > Error releasing room for claim checkup:", error);
+				}
+				delete claimCheckupTimestamps[key];
+				await sendPush(user, {
+					action: "delete",
+					id: key,
+					live: "true",
+				});
+				await sendPush(user, {
+					action: "create",
+					id: key,
+					title: "Claim released",
+					live: "false",
+					body: `Your claim for ${claim.building} ${claim.room} has been released due to inactivity.`,
+					color: "#e61e1e",
+					icon: "antenna.radiowaves.left.and.right.slash",
+				});
+			}
+		}
+	}
+}
+async function restoreAllClaims() {
+	try {
+		const claims = await database.getAllClaims();
+		for (const claim of claims) {
+			const claimToken = claim.user.split("@")[0] + "-" + claim.building + " " + claim.room;
+			if (!claimCheckupTimestamps[claimToken]) {
+				claimCheckupTimestamps[claimToken] = new Date(claim.lastConfirmed).getTime() + 1000 * 60 * 1;
+			}
+		}
+	}
+	catch (error) {
+		console.error("SUROOM-BACKEND > Error restoring claims:", error);
+	}
+}
+restoreAllClaims();
