@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../models/room.dart';
 import '../services/room_cache.dart';
 import '../services/room_service.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class RoomProvider extends ChangeNotifier {
   static const _retryDelay = Duration(seconds: 15);
@@ -26,6 +27,17 @@ class RoomProvider extends ChangeNotifier {
   // True while the list comes from the device instead of the server
   bool get offline => _offline;
   DateTime? get lastUpdated => RoomCache.savedAt;
+  String? _uid = FirebaseAuth.instance.currentUser?.uid;
+
+  // Another user signed in or out: drop the old list and load a new one
+  void resetForUser(String? uid) {
+    if (uid == _uid) return;
+    _uid = uid;
+    _rooms = [];
+    _loaded = false;
+    notifyListeners();
+    refreshAfterClaimChange();
+  }
 
   Future<void> refreshAfterClaimChange() async {
     RoomService.invalidateRooms();

@@ -169,6 +169,7 @@ class _SuRoomAppState extends State<SuRoomApp> {
 
   _authSubscription = FirebaseAuth.instance.userChanges().listen( (user) {
       if (!mounted) return;
+      context.read<RoomProvider>().resetForUser(user?.uid);
 
       _deepLinks.setAuthenticated(
          user?.emailVerified == true,
